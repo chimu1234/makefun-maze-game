@@ -17,8 +17,9 @@ unexplored maze stays near-black — the route can never be read at a glance. Ev
 
 ## How to play
 
-Double-click `game/index.html` (single self-contained file, works from `file://`), or serve
-`game/` statically. No network, no build step. Click **Light the lamp** or press Enter.
+Double-click `game/index.html` (classic scripts, works from `file://` — no ES modules,
+which Chrome blocks locally), or serve `game/` statically. No network, no build step.
+Click **Light the lamp** or press Enter.
 
 - **WASD / Arrow keys** — walk (eased tile movement, squash-and-stretch keeper)
 - **Mouse click** — click an explored lane and pathfind there (BFS); the dark cannot be clicked through
@@ -27,22 +28,34 @@ Double-click `game/index.html` (single self-contained file, works from `file://`
 - Lamp oil drains with time and steps; your light radius shrinks as it burns. Oil flasks refill it.
 - A brass key opens the copper door on the route; tide currents push you one way; a tide gate
   opens and shuts with the tide; the fog beast hunts your lamp and drains oil on contact.
-- Score from flasks, key, echo reveals, speed, steps and leftover oil — finish all eight levels
-  for a rank from C Shell Gatherer to S Keeper of the Light.
+- Golden **relics** hide in far dead ends (+250 score, a sip of oil). Explore enough of the
+  map (30% of lanes) and the chained **shortcut gate** grinds open, looping the maze.
+- Every level carries a **modifier** (beasts hunt farther, echoes cost less, oil burns faster,
+  beasts run swift…), shown in the objective line and level banner.
+- Score from flasks, key, relics, echo reveals, speed, steps and leftover oil — finish all
+  eight levels for a rank from C Shell Gatherer to S Keeper of the Light, then take on
+  **New Game+**: thinner oil, swifter beasts, +50% score per loop.
 
 ## Structure (one clear job per file)
 
 - `main.ts` — entry program (Node 22, stdlib only): copies `game/` + `screenshots/` to
   `$MAKEFUN_OUTPUT_DIR` (or `/output`) and writes `dossier.json` via `buildDossier`.
 - `vendor/makefun-game.ts` — the make.fun kit library, copied unchanged.
-- `game/index.html` — the whole game in ONE self-contained file (page, HUD, and all JS/CSS
-  inlined; no ES modules, no external files), so it starts by double-clicking it (`file://`)
-  in desktop Chrome. Inside, clearly sectioned: config (levels, palette, tuning, seeded RNG),
-  maze (seeded generation, recursive backtracker + braiding, guaranteed solvable; key/door/
-  flask/current/beast placement; BFS pathfinding), audio (procedural WebAudio), render (all
-  canvas drawing: pseudo-3D harbor walls, lamp light in fog, lighthouse exit with rotating
-  beam, particles, minimap that fills as you explore), and main (game state, input, rules,
-  HUD, screenshot staging `?shot=cover|play|deep|win`).
+- `game/index.html` — page shell + HUD markup only; loads `game/style.css` and the classic
+  (non-module) scripts under `game/src/` in order, so it starts by double-clicking it
+  (`file://`) in desktop Chrome.
+- `game/src/config.js` — levels with modifiers, palette, tuning, seeded RNG. One job: numbers.
+- `game/src/maze.js` — seeded generation (recursive backtracker + braiding, guaranteed
+  solvable), placement of key/door/flasks/currents/tide gate/beasts/relics/shortcut gate,
+  BFS pathfinding.
+- `game/src/audio.js` — procedural WebAudio soundtrack + SFX. No audio files.
+- `game/src/render.js` — all canvas drawing: pseudo-3D harbor walls and props (crates,
+  barrels, rope), lamp light in layered drifting fog, water shimmer, lighthouse exit with
+  sweeping beam and dust motes, relics, shortcut gate, particles/rings, minimap that fills
+  as you explore.
+- `game/src/main.js` — game state, rules (oil, beasts, relics, shortcut gate, modifiers,
+  New Game+), HUD, screenshot staging `?shot=cover|play|critical|win`.
+- `game/src/input.js` — keyboard walking, mouse pathfinding, buttons. Loaded last.
 - `screenshots/` — 4 real renders of the game (cover first).
 
 All art is canvas-drawn and all sound is procedural — no external assets, no downloads.
