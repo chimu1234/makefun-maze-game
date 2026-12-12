@@ -44,7 +44,7 @@ body{background:#071824 radial-gradient(1100px 700px at 30% 0%,#123a4d 0%,#07182
 #hud header h2{font-size:20px;letter-spacing:.05em;color:#fff3d6;text-shadow:0 0 22px rgba(255,184,77,.45)}
 #hud header p{font-size:10.5px;letter-spacing:.34em;color:#9fd8c8;margin-top:2px}
 #levelLine{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:700;color:#ffe2a8}
-#levelDots{letter-spacing:5px;color:#ffb84d;font-size:13px}
+#levelDots{letter-spacing:2px;color:#ffb84d;font-size:11px;white-space:nowrap}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .stat{background:rgba(255,255,255,.055);border:1px solid rgba(160,220,205,.16);border-radius:13px;padding:8px 12px}
 .stat label{display:block;font-size:11px;letter-spacing:.14em;color:#9fd8c8;font-weight:700}
@@ -86,13 +86,13 @@ body{background:#071824 radial-gradient(1100px 700px at 30% 0%,#123a4d 0%,#07182
         <h1>Fog Harbor<br>Lighthouse</h1>
         <p class="sub">A MAZE IN THE MIST</p>
         <p class="story">The harbor bell has gone quiet and the mist is eating the lanes.
-        Carry your lamp through five fog-bound mazes, gather lamp oil, find the brass
+        Carry your lamp through eight fog-bound mazes where the dark hides every lane beyond your light, gather lamp oil, find the brass
         key, ride the tide currents — and reach the lighthouse door before your light dies.</p>
         <ul class="how">
           <li><b>WASD / Arrows</b> walk &nbsp;·&nbsp; <b>Click</b> a lane to pathfind there</li>
           <li><b>Space / E</b> echo ping — reveals the map, costs oil</li>
           <li><b>Shift</b> hurry (burns oil faster) &nbsp;·&nbsp; <b>R</b> restart level &nbsp;·&nbsp; <b>M</b> mute</li>
-          <li>Beware the <b>fog beast</b> — it drinks your light.</li>
+          <li>Beware the <b>fog beast</b> — it drinks your light. Unexplored lanes stay black; your map remembers only where you have been.</li>
         </ul>
         <button id="startBtn">Light the lamp</button>
         <p class="tiny">Offline · keyboard + mouse · every run timed &amp; step-counted</p>
@@ -143,11 +143,14 @@ body{background:#071824 radial-gradient(1100px 700px at 30% 0%,#123a4d 0%,#07182
 // ===== game/src/config.js (inlined for file:// play) =====
 // config.js — levels, palette and tuning for Fog Harbor Lighthouse. One job: the numbers.
 const LEVELS = [
-  { name: "Mist over the Pier", en: "Mist over the Pier", w: 19, h: 13, seed: 1201, oil: 100, flasks: 3, beasts: 0, currents: 0, tideGate: false, par: 46 },
-  { name: "Tidewater Lane", en: "Tidewater Lane", w: 21, h: 15, seed: 2407, oil: 96, flasks: 4, beasts: 1, currents: 3, tideGate: false, par: 62 },
-  { name: "Wreck Cove", en: "Wreck Cove", w: 23, h: 15, seed: 3611, oil: 92, flasks: 4, beasts: 1, currents: 4, tideGate: true, par: 78 },
-  { name: "The Fog Beast's Nest", en: "The Fog Beast's Nest", w: 25, h: 17, seed: 4813, oil: 90, flasks: 5, beasts: 2, currents: 5, tideGate: true, par: 96 },
-  { name: "Heart of the Lighthouse", en: "Heart of the Lighthouse", w: 27, h: 17, seed: 6029, oil: 88, flasks: 5, beasts: 2, currents: 6, tideGate: true, par: 112 },
+  { name: "Mist over the Pier", en: "Mist over the Pier", w: 31, h: 21, seed: 1201, oil: 84, flasks: 4, beasts: 0, currents: 0, tideGate: false, par: 150 },
+  { name: "Tidewater Lane", en: "Tidewater Lane", w: 33, h: 23, seed: 2407, oil: 82, flasks: 5, beasts: 1, currents: 4, tideGate: false, par: 115 },
+  { name: "Wreck Cove", en: "Wreck Cove", w: 35, h: 23, seed: 3611, oil: 80, flasks: 5, beasts: 1, currents: 5, tideGate: true, par: 130 },
+  { name: "Lantern Steps", en: "Lantern Steps", w: 37, h: 25, seed: 4421, oil: 78, flasks: 6, beasts: 2, currents: 6, tideGate: true, par: 150 },
+  { name: "The Fog Beast's Nest", en: "The Fog Beast's Nest", w: 39, h: 27, seed: 4813, oil: 76, flasks: 6, beasts: 2, currents: 7, tideGate: true, par: 170 },
+  { name: "Sunken Bell Yard", en: "Sunken Bell Yard", w: 41, h: 27, seed: 5429, oil: 74, flasks: 7, beasts: 3, currents: 8, tideGate: true, par: 190 },
+  { name: "Blackwater Reach", en: "Blackwater Reach", w: 43, h: 29, seed: 6029, oil: 72, flasks: 7, beasts: 3, currents: 9, tideGate: true, par: 215 },
+  { name: "Heart of the Lighthouse", en: "Heart of the Lighthouse", w: 45, h: 31, seed: 7247, oil: 70, flasks: 8, beasts: 4, currents: 10, tideGate: true, par: 240 },
 ];
 const PALETTE = {
   deep: "#071c2a", water: "#0d3348", waterHi: "#17506b",
@@ -158,9 +161,9 @@ const PALETTE = {
   mist: "#cfe8e2", ink: "#e8f4ef", beast: "#b48ce8", key: "#ffe98a",
 };
 const TUNING = {
-  walkMs: 148, hurryMs: 96, oilPerStep: 0.16, oilPerSecond: 0.32, hurryOil: 2.1,
-  flaskOil: 34, pingOil: 4, pingRadius: 6, pingCooldownMs: 1600,
-  beastStepMs: 430, beastDrain: 13, tideGateMs: 6000,
+  walkMs: 148, hurryMs: 96, oilPerStep: 0.19, oilPerSecond: 0.38, hurryOil: 2.3,
+  flaskOil: 26, pingOil: 5, pingRadius: 5, pingCooldownMs: 1600,
+  beastStepMs: 380, beastDrain: 15, tideGateMs: 5200,
   scoreFlask: 60, scoreKey: 120, scorePingReveal: 2, scoreLevel: 500,
 };
 // Deterministic seeded RNG (mulberry32) so every level is the same fair maze for every player.
@@ -178,9 +181,9 @@ function formatTime(seconds) {
   return `${String(m).padStart(2, "0")}:${s.toFixed(1).padStart(4, "0")}`;
 }
 function rankFor(score, steps, par) {
-  if (score >= 2600 && steps <= par * 1.6) return "S · Keeper of the Light";
-  if (score >= 1900) return "A · Mistbreaker";
-  if (score >= 1200) return "B · Harbor Warden";
+  if (score >= 5200 && steps <= par * 1.6) return "S · Keeper of the Light";
+  if (score >= 4200) return "A · Mistbreaker";
+  if (score >= 3000) return "B · Harbor Warden";
   return "C · Shell Gatherer";
 }
 
@@ -214,7 +217,7 @@ function generateMaze(level) {
     if (grid[y][x] !== WALL) continue;
     const horiz = grid[y][x - 1] === FLOOR && grid[y][x + 1] === FLOOR;
     const vert = grid[y - 1][x] === FLOOR && grid[y + 1][x] === FLOOR;
-    if ((horiz || vert) && rng() < 0.16) { grid[y][x] = FLOOR; braided++; }
+    if ((horiz || vert) && rng() < 0.10) { grid[y][x] = FLOOR; braided++; }
   }
   const start = { x: 1, y: 1 }, exit = { x: w - 2, y: h - 2 };
   grid[exit.y][exit.x] = FLOOR;
@@ -422,9 +425,9 @@ function drawScene(ctx, state, now) {
 
 function drawHarborWater(ctx, t) {
   const g = ctx.createLinearGradient(0, 0, 0, 660);
-  g.addColorStop(0, "#0e3a50"); g.addColorStop(0.55, "#0a2c40"); g.addColorStop(1, "#061e2e");
+  g.addColorStop(0, "#081f30"); g.addColorStop(0.55, "#051624"); g.addColorStop(1, "#020d16");
   ctx.fillStyle = g; ctx.fillRect(0, 0, 880, 660);
-  ctx.strokeStyle = "rgba(140,210,200,0.16)"; ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(140,210,200,0.08)"; ctx.lineWidth = 2;
   for (let i = 0; i < 26; i++) {
     const y = 18 + i * 26 + Math.sin(t * 0.7 + i) * 3, x = (hash(i, 7) * 820 + t * (6 + i % 5)) % 900 - 20;
     ctx.beginPath(); ctx.moveTo(x, y);
@@ -432,7 +435,7 @@ function drawHarborWater(ctx, t) {
   }
   // Moon glow top-left, soft and calm.
   const moon = ctx.createRadialGradient(42, 150, 4, 42, 150, 120);
-  moon.addColorStop(0, "rgba(255,244,205,0.5)"); moon.addColorStop(0.18, "rgba(255,244,205,0.16)"); moon.addColorStop(1, "rgba(255,244,205,0)");
+  moon.addColorStop(0, "rgba(255,244,205,0.28)"); moon.addColorStop(0.18, "rgba(255,244,205,0.08)"); moon.addColorStop(1, "rgba(255,244,205,0)");
   ctx.fillStyle = moon; ctx.fillRect(0, 30, 200, 260);
   ctx.fillStyle = "#fff3cf"; ctx.beginPath(); ctx.arc(42, 150, 16, 0, 6.283); ctx.fill();
   ctx.fillStyle = "rgba(220,205,160,0.5)";
@@ -446,7 +449,7 @@ function drawFloor(ctx, state, L, t) {
   for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
     if (maze.grid[y][x] === WALL) continue;
     const px = L.ox + x * c, py = L.oy + y * c, h = hash(x, y);
-    ctx.fillStyle = h > 0.5 ? "#c8b489" : "#b7a37c";
+    ctx.fillStyle = h > 0.5 ? "#8f7d5c" : "#7a6a4e";
     ctx.fillRect(px, py, c, c);
     ctx.strokeStyle = "rgba(10,30,38,0.35)"; ctx.lineWidth = 1;
     ctx.strokeRect(px + 0.5, py + 0.5, c - 1, c - 1);
@@ -475,10 +478,10 @@ function drawWalls(ctx, state, L) {
       ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.fillRect(px, py + c + lift * 0.28, c, 3);
     }
     const top = ctx.createLinearGradient(px, py - lift, px, py + c - lift);
-    top.addColorStop(0, h > 0.5 ? "#2e5561" : "#264854"); top.addColorStop(1, "#17313c");
+    top.addColorStop(0, h > 0.5 ? "#1d3d49" : "#17313c"); top.addColorStop(1, "#0c1f29");
     ctx.fillStyle = top;
     roundRect(ctx, px + 1, py - lift + 1, c - 2, c - 2, Math.min(7, c * 0.2)); ctx.fill();
-    ctx.strokeStyle = "rgba(170,220,205,0.28)"; ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(170,220,205,0.16)"; ctx.lineWidth = 1;
     roundRect(ctx, px + 1.5, py - lift + 1.5, c - 3, c - 3, Math.min(7, c * 0.2)); ctx.stroke();
     if (h > 0.72) { // moss cap
       ctx.fillStyle = "rgba(95,158,122,0.75)";
@@ -659,7 +662,7 @@ function drawPlayer(ctx, state, L, t) {
   const moving = state.moving, bob = moving ? Math.abs(Math.sin(t * 15)) * c * 0.09 : Math.sin(t * 2.2) * 1.6;
   const squash = moving ? 1 + Math.sin(t * 15) * 0.07 : 1;
   // Lamp light pool under the keeper.
-  const pool = ctx.createRadialGradient(x, y, 2, x, y, c * (1.5 + state.oil / 55));
+  const pool = ctx.createRadialGradient(x, y, 2, x, y, c * (1.05 + state.oil / 95));
   pool.addColorStop(0, "rgba(255,196,96,0.4)"); pool.addColorStop(1, "rgba(255,196,96,0)");
   ctx.fillStyle = pool; ctx.fillRect(x - c * 3.4, y - c * 3.4, c * 6.8, c * 6.8);
   ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.beginPath(); ctx.ellipse(x, y + c * 0.4, c * 0.3, c * 0.11, 0, 0, 6.283); ctx.fill();
@@ -703,26 +706,40 @@ function drawPlayer(ctx, state, L, t) {
 function drawFogAndLight(ctx, state, L, t) {
   const { maze } = state, c = L.cell;
   const px = L.ox + (state.player.px + 0.5) * c, py = L.oy + (state.player.py + 0.5) * c;
-  const lightR = c * (2.1 + (state.oil / 100) * 4.6);
-  // Per-cell mist: explored lanes stay readable, unexplored maze is a dim silhouette.
+  // Real fog of war: the lamp lights only a small circle that shrinks as oil burns.
+  // Explored lanes outside the light stay as dim memory; unexplored maze is near-black,
+  // so the route can never be read at a glance.
+  const lightCells = 1.65 + (state.oil / 100) * 2.55; // ~4.2 cells full, ~1.7 cells dying
+  const lightR = c * lightCells;
   for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
     const d = Math.hypot(cx(L, x) - px, cy(L, y) - py);
     const seen = state.explored.has(`${x},${y}`);
-    let alpha = d < lightR * 0.55 ? 0 : Math.min(0.4, (d / lightR - 0.55) * 0.55);
-    if (!seen) alpha = Math.max(alpha, 0.16);
-    if (alpha > 0.02) { ctx.fillStyle = `rgba(9,28,42,${alpha})`; ctx.fillRect(L.ox + x * c, L.oy + y * c - c * 0.3, c, c * 1.3); }
+    let alpha;
+    if (d < lightR * 0.52) alpha = 0;
+    else if (d < lightR) alpha = 0.18 + ((d / lightR - 0.52) / 0.48) * 0.62;
+    else alpha = seen ? 0.78 : 0.965;
+    if (alpha > 0.02) { ctx.fillStyle = `rgba(2,9,16,${alpha})`; ctx.fillRect(L.ox + x * c, L.oy + y * c - c * 0.34, c, c * 1.38); }
   }
-  // Drifting mist banks.
+  // The lighthouse beacon faintly pierces the fog — a bearing, not a route.
+  const ex = cx(L, maze.exit.x), ey = cy(L, maze.exit.y);
+  const beacon = ctx.createRadialGradient(ex, ey, 1, ex, ey, c * 2.1);
+  beacon.addColorStop(0, `rgba(255,205,100,${0.34 + Math.sin(t * 2.2) * 0.1})`);
+  beacon.addColorStop(1, "rgba(255,205,100,0)");
+  ctx.fillStyle = beacon; ctx.fillRect(ex - c * 2.2, ey - c * 2.2, c * 4.4, c * 4.4);
+  ctx.font = `900 ${Math.max(11, c * 0.52)}px sans-serif`; ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(255,217,143,0.75)";
+  ctx.fillText("EXIT", ex, ey - c * 0.72);
+  // Drifting mist banks, kept faint so they never lift the darkness.
   for (let i = 0; i < 9; i++) {
     const mx = ((hash(i, 11) * 1000 + t * (7 + i * 2)) % 1020) - 70;
     const my = 90 + hash(i, 23) * 500 + Math.sin(t * 0.4 + i * 2) * 16;
     const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 130 + i * 12);
-    mg.addColorStop(0, "rgba(207,232,226,0.13)"); mg.addColorStop(1, "rgba(207,232,226,0)");
+    mg.addColorStop(0, "rgba(207,232,226,0.06)"); mg.addColorStop(1, "rgba(207,232,226,0)");
     ctx.fillStyle = mg; ctx.fillRect(mx - 240, my - 160, 480, 320);
   }
-  // Warm light halo + vignette.
-  const halo = ctx.createRadialGradient(px, py, lightR * 0.2, px, py, lightR * 1.35);
-  halo.addColorStop(0, "rgba(255,210,120,0.14)"); halo.addColorStop(0.75, "rgba(255,190,90,0.03)"); halo.addColorStop(1, "rgba(4,16,26,0.34)");
+  // Warm halo inside the light, deep vignette outside it.
+  const halo = ctx.createRadialGradient(px, py, lightR * 0.15, px, py, lightR * 1.5);
+  halo.addColorStop(0, "rgba(255,210,120,0.13)"); halo.addColorStop(0.62, "rgba(255,190,90,0.02)"); halo.addColorStop(1, "rgba(1,6,12,0.5)");
   ctx.fillStyle = halo; ctx.fillRect(0, 0, 880, 660);
   if (state.hurtFlash > 0) { ctx.fillStyle = `rgba(150,90,220,${state.hurtFlash * 0.22})`; ctx.fillRect(0, 0, 880, 660); }
 }
@@ -781,8 +798,8 @@ function drawMinimap(ctx, state) {
   const ox = (W - cell * maze.w) / 2, oy = (H - cell * maze.h) / 2;
   for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
     const seen = state.explored.has(`${x},${y}`);
-    if (!seen) { ctx.fillStyle = "rgba(30,58,72,0.5)"; }
-    else ctx.fillStyle = maze.grid[y][x] === WALL ? "#41626d" : "#cfe8d8";
+    if (!seen) { ctx.fillStyle = "rgba(8,20,30,0.96)"; }
+    else ctx.fillStyle = maze.grid[y][x] === WALL ? "#2c4a55" : "#a9c8b4";
     ctx.fillRect(ox + x * cell, oy + y * cell, Math.ceil(cell), Math.ceil(cell));
   }
   const dot = (p, color, r = cell * 0.52) => {
@@ -812,7 +829,7 @@ function roundRect(ctx, x, y, w, h, r) {
 
 // ===== game/src/main.js (inlined for file:// play) =====
 // main.js — game state, input (keyboard + mouse pathfinding), rules and the HUD.
-// Fog Harbor Lighthouse: carry a shrinking lamp through five seeded fog mazes to the lit door.
+// Fog Harbor Lighthouse: carry a shrinking lamp through eight seeded fog mazes to the lit door.
 
 const $ = (id) => document.getElementById(id);
 const stage = $("stage"), ctx = stage.getContext("2d");
@@ -853,7 +870,7 @@ function startLevel(idx, keepScore = true) {
   state.levelIdx = idx; state.level = LEVELS[idx];
   state.maze = generateMaze(state.level);
   state.player = { x: state.maze.start.x, y: state.maze.start.y, px: state.maze.start.x, py: state.maze.start.y, face: 1 };
-  state.explored = new Set(); exploreAround(state.player.x, state.player.y, 3);
+  state.explored = new Set(); exploreAround(state.player.x, state.player.y, 2);
   state.oil = state.level.oil; state.time = 0; state.steps = 0;
   if (!keepScore) { state.score = 0; state.totalTime = 0; state.totalSteps = 0; }
   state.hasKey = false; state.keyTaken = false; state.queue = []; state.moveAnim = null;
@@ -900,7 +917,7 @@ function tryStep(dir) {
 }
 function onArrive() {
   const { x, y } = state.player, maze = state.maze;
-  exploreAround(x, y, 3);
+  exploreAround(x, y, 2);
   for (const f of maze.flasks) {
     if (!f.taken && f.x === x && f.y === y) {
       f.taken = true; state.oil = Math.min(100, state.oil + TUNING.flaskOil);
@@ -937,7 +954,7 @@ function onArrive() {
 }
 function levelCleared() {
   state.playing = false; state.finished = true; sfx.win();
-  const timeBonus = Math.max(0, Math.round(420 - state.time * 3));
+  const timeBonus = Math.max(0, Math.round(520 - state.time * 3));
   const stepBonus = Math.max(0, Math.round((state.level.par * 1.8 - state.steps) * 2));
   const oilBonus = Math.round(state.oil * 2);
   const gained = TUNING.scoreLevel + timeBonus + stepBonus + oilBonus;
@@ -951,9 +968,9 @@ function levelCleared() {
   if (last) {
     card.innerHTML = `<p class="kicker">THE LIGHT BURNS AGAIN</p><h1>You made it!</h1>
       <p class="sub">YOU LIT THE FOG HARBOR</p>
-      <p class="story">Five mazes crossed, the bell rings over calm water.<br>
+      <p class="story">Eight mazes crossed in the dark, the bell rings over calm water.<br>
       Total time <b>${formatTime(state.totalTime)}</b> · Steps <b>${state.totalSteps}</b><br>
-      Score <b>${state.score}</b> · Rank <b>${rankFor(state.score, state.totalSteps, 420)}</b></p>
+      Score <b>${state.score}</b> · Rank <b>${rankFor(state.score, state.totalSteps, 1345)}</b></p>
       <button id="startBtn">Play again</button>
       <p class="tiny">Try for S rank: fewer steps, more oil left, faster echoes.</p>`;
   } else {
@@ -1006,7 +1023,7 @@ function moveBeasts(dt) {
   state.beastTimer = 0;
   for (const beast of state.maze.beasts) {
     const path = pathForPlayer(state.maze, beast, state.player, { hasKey: true });
-    const chase = path.length > 1 && path.length <= 9;
+    const chase = path.length > 1 && path.length <= 12;
     let next = null;
     if (chase) next = path[1];
     else {
@@ -1111,6 +1128,7 @@ stage.addEventListener("click", (e) => {
   const gx = Math.floor(((e.clientX - rect.left) * 880 / rect.width - L.ox) / L.cell);
   const gy = Math.floor(((e.clientY - rect.top) * 660 / rect.height - L.oy) / L.cell);
   if (gx < 0 || gy < 0 || gx >= state.maze.w || gy >= state.maze.h) return;
+  if (!state.explored.has(`${gx},${gy}`)) { showBanner("Too dark there — explore it or echo-ping first.", 1600); return; }
   const path = pathForPlayer(state.maze, state.player, { x: gx, y: gy }, state);
   if (path.length > 1) {
     state.queue = path.slice(1).map((p, i) => {
@@ -1130,12 +1148,12 @@ $("muteBtn").addEventListener("click", () => { ensureAudio(); $("muteBtn").textC
 function stageShot(kind) {
   state.frozen = true;
   $("overlay").hidden = true;
-  if (kind === "cover") { startLevel(1, false); advanceAlongSolution(0.46); state.score = 740; state.oil = 71; }
-  else if (kind === "play") { startLevel(0, false); advanceAlongSolution(0.3); state.score = 260; state.oil = 84; }
-  else if (kind === "deep") { startLevel(3, false); advanceAlongSolution(0.45); state.score = 1680; state.oil = 52; }
+  if (kind === "cover") { startLevel(1, false); advanceAlongSolution(0.42); state.score = 740; state.oil = 74; }
+  else if (kind === "play") { startLevel(0, false); advanceAlongSolution(0.3); state.score = 260; state.oil = 76; }
+  else if (kind === "deep") { startLevel(5, false); advanceAlongSolution(0.45); state.score = 2680; state.oil = 52; }
   else if (kind === "win") {
-    startLevel(4, false); advanceAlongSolution(0.97); state.score = 2480;
-    state.totalTime = 412; state.totalSteps = 388; state.playing = true;
+    startLevel(7, false); advanceAlongSolution(0.97); state.score = 4480;
+    state.totalTime = 742; state.totalSteps = 1188; state.playing = true;
     state.player.x = state.maze.exit.x; state.player.y = state.maze.exit.y;
     state.player.px = state.player.x; state.player.py = state.player.y;
     levelCleared();
@@ -1153,7 +1171,7 @@ function advanceAlongSolution(fraction) {
   const route = [...keyPath, ...doorPath.slice(1), ...exitPath.slice(1)];
   const at = Math.max(1, Math.min(route.length - 2, Math.floor(route.length * fraction)));
   for (let i = 0; i <= at; i++) {
-    exploreAround(route[i].x, route[i].y, 3);
+    exploreAround(route[i].x, route[i].y, 2);
     for (const f of maze.flasks) if (f.x === route[i].x && f.y === route[i].y) f.taken = true;
   }
   const pos = route[at];
