@@ -3,8 +3,77 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>雾港灯塔 Fog Harbor Lighthouse — a maze in the mist</title>
-<link rel="stylesheet" href="style.css">
+<title>Fog Harbor Lighthouse — a maze in the mist</title>
+<style>
+/* Fog Harbor Lighthouse — page, stage and HUD layout. Calm teal night, warm lamp amber. */
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#071824 radial-gradient(1100px 700px at 30% 0%,#123a4d 0%,#071824 60%);
+  font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:#e8f4ef;
+  min-height:100vh;display:flex;align-items:center;justify-content:center;padding:14px}
+#shell{display:flex;gap:16px;align-items:center}
+#stageWrap{position:relative;width:880px;height:660px;border-radius:18px;overflow:hidden;
+  box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(160,220,205,.18),0 0 90px rgba(255,184,77,.08)}
+#stage{display:block;width:880px;height:660px;cursor:pointer}
+#banner{position:absolute;left:50%;top:26px;transform:translateX(-50%);background:rgba(6,26,36,.88);
+  border:1px solid rgba(255,196,96,.55);color:#ffd98f;font-size:21px;font-weight:700;letter-spacing:.04em;
+  padding:10px 22px;border-radius:999px;pointer-events:none;white-space:nowrap;
+  box-shadow:0 10px 30px rgba(0,0,0,.45);animation:bannerIn .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes bannerIn{from{opacity:0;transform:translateX(-50%) translateY(-14px) scale(.92)}}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(640px 460px at 50% 42%,rgba(255,190,90,.13),rgba(4,18,27,.72) 72%)}
+#overlay[hidden]{display:none}
+.card{text-align:center;max-width:560px;padding:34px 42px;border-radius:22px;
+  background:rgba(8,30,42,.86);border:1px solid rgba(160,220,205,.25);backdrop-filter:blur(3px);
+  box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.kicker{letter-spacing:.42em;font-size:12px;color:#9fd8c8}
+.card h1{font-size:46px;letter-spacing:.06em;line-height:1.12;margin:6px 0 0;color:#fff3d6;
+  text-shadow:0 0 34px rgba(255,184,77,.55)}
+.sub{letter-spacing:.34em;font-size:13px;color:#bfe3d8;margin-bottom:14px}
+.story{font-size:15.5px;line-height:1.65;color:#d9ece5}
+.how{list-style:none;margin:16px 0 20px;font-size:14.5px;line-height:1.9;color:#c4ded4}
+.how b{color:#ffd98f}
+#startBtn{font-size:19px;font-weight:800;letter-spacing:.06em;color:#2a1a05;cursor:pointer;
+  background:linear-gradient(180deg,#ffd98f,#ffb84d);border:none;border-radius:999px;padding:14px 34px;
+  box-shadow:0 12px 34px rgba(255,170,60,.4);transition:transform .15s,box-shadow .15s}
+#startBtn:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 18px 44px rgba(255,170,60,.55)}
+#startBtn:active{transform:scale(.97)}
+.tiny{margin-top:14px;font-size:12px;color:#8fb8ab;letter-spacing:.08em}
+#hud{width:336px;display:flex;flex-direction:column;gap:7px;padding:12px 18px 10px;border-radius:18px;
+  background:linear-gradient(180deg,rgba(16,48,64,.92),rgba(8,28,40,.94));
+  border:1px solid rgba(160,220,205,.2);box-shadow:0 24px 70px rgba(0,0,0,.5)}
+#hud header h2{font-size:20px;letter-spacing:.05em;color:#fff3d6;text-shadow:0 0 22px rgba(255,184,77,.45)}
+#hud header p{font-size:10.5px;letter-spacing:.34em;color:#9fd8c8;margin-top:2px}
+#levelLine{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:700;color:#ffe2a8}
+#levelDots{letter-spacing:5px;color:#ffb84d;font-size:13px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.stat{background:rgba(255,255,255,.055);border:1px solid rgba(160,220,205,.16);border-radius:13px;padding:8px 12px}
+.stat label{display:block;font-size:11px;letter-spacing:.14em;color:#9fd8c8;font-weight:700}
+.stat strong{font-size:23px;font-variant-numeric:tabular-nums;color:#ffffff}
+#oilBox,#mapBox{background:rgba(255,255,255,.045);border:1px solid rgba(160,220,205,.16);border-radius:14px;padding:11px 13px}
+.oilHead,.mapHead{display:flex;justify-content:space-between;font-size:13px;font-weight:800;letter-spacing:.1em;color:#ffd98f}
+#mapPct{color:#9fd8c8}
+#oilBar{position:relative;height:17px;border-radius:999px;background:#0a2534;margin:8px 0 6px;overflow:hidden;
+  box-shadow:inset 0 2px 6px rgba(0,0,0,.6)}
+#oilFill{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#ff8a3d,#ffb84d,#ffe29a);
+  transition:width .25s ease}
+#oilGlow{position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.35),transparent 55%)}
+#oilHint,.mapNote{font-size:12px;color:#a9cabe;white-space:nowrap}
+#minimap{display:block;width:272px;height:120px;margin:7px auto 5px;border-radius:10px;background:#061a26;
+  box-shadow:inset 0 0 0 1px rgba(160,220,205,.22)}
+#legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:#c4ded4}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.exitDot{background:#ffcf5e;box-shadow:0 0 9px #ffb84d}.oilDot{background:#ff9a4d}
+.keyDot{background:#ffe98a}.beastDot{background:#b48ce8}
+#objective{font-size:13.5px;font-weight:700;color:#ffe2a8;background:rgba(255,184,77,.1);
+  border:1px dashed rgba(255,196,96,.45);border-radius:11px;padding:7px 11px}
+.btnRow{display:flex;gap:8px}
+.btnRow button{flex:1;font-size:13.5px;font-weight:700;color:#eafff6;cursor:pointer;padding:10px 4px;
+  background:rgba(46,110,96,.55);border:1px solid rgba(160,220,205,.35);border-radius:11px;transition:all .15s}
+.btnRow button:hover{background:rgba(64,140,120,.7);transform:translateY(-1px)}
+.btnRow button:active{transform:scale(.96)}
+.controls{font-size:12px;line-height:1.7;color:#8fb8ab;text-align:center}
+@media (max-width:1280px){#shell{transform:scale(.92)}}
+</style>
 </head>
 <body>
 <main id="shell">
@@ -13,9 +82,9 @@
     <div id="banner" hidden></div>
     <div id="overlay">
       <div class="card">
-        <p class="kicker">雾港 · FOG HARBOR</p>
-        <h1>雾港灯塔</h1>
-        <p class="sub">Fog Harbor Lighthouse</p>
+        <p class="kicker">FOG HARBOR</p>
+        <h1>Fog Harbor<br>Lighthouse</h1>
+        <p class="sub">A MAZE IN THE MIST</p>
         <p class="story">The harbor bell has gone quiet and the mist is eating the lanes.
         Carry your lamp through five fog-bound mazes, gather lamp oil, find the brass
         key, ride the tide currents — and reach the lighthouse door before your light dies.</p>
@@ -23,50 +92,1094 @@
           <li><b>WASD / Arrows</b> walk &nbsp;·&nbsp; <b>Click</b> a lane to pathfind there</li>
           <li><b>Space / E</b> echo ping — reveals the map, costs oil</li>
           <li><b>Shift</b> hurry (burns oil faster) &nbsp;·&nbsp; <b>R</b> restart level &nbsp;·&nbsp; <b>M</b> mute</li>
-          <li>Beware the <b>fog beast 雾兽</b> — it drinks your light.</li>
+          <li>Beware the <b>fog beast</b> — it drinks your light.</li>
         </ul>
-        <button id="startBtn">点亮油灯 · Light the lamp</button>
+        <button id="startBtn">Light the lamp</button>
         <p class="tiny">Offline · keyboard + mouse · every run timed &amp; step-counted</p>
       </div>
     </div>
   </section>
   <aside id="hud">
     <header>
-      <h2>雾港灯塔</h2>
+      <h2>Fog Harbor Lighthouse</h2>
       <p>FOG HARBOR LIGHTHOUSE</p>
     </header>
-    <div id="levelLine"><span id="levelName">Level 1 · 雾起码头</span><span id="levelDots"></span></div>
+    <div id="levelLine"><span id="levelName">Level 1 · Mist over the Pier</span><span id="levelDots"></span></div>
     <div class="stats">
-      <div class="stat"><label>TIME 时间</label><strong id="timeVal">00:00.0</strong></div>
-      <div class="stat"><label>STEPS 步数</label><strong id="stepVal">0</strong></div>
-      <div class="stat"><label>★ SCORE 分数</label><strong id="scoreVal">0</strong></div>
-      <div class="stat"><label>KEY 钥匙</label><strong id="keyVal">—</strong></div>
+      <div class="stat"><label>TIME</label><strong id="timeVal">00:00.0</strong></div>
+      <div class="stat"><label>STEPS</label><strong id="stepVal">0</strong></div>
+      <div class="stat"><label>SCORE</label><strong id="scoreVal">0</strong></div>
+      <div class="stat"><label>KEY</label><strong id="keyVal">—</strong></div>
     </div>
     <div id="oilBox">
-      <div class="oilHead"><span>LAMP OIL 灯油</span><span id="oilPct">100%</span></div>
+      <div class="oilHead"><span>LAMP OIL</span><span id="oilPct">100%</span></div>
       <div id="oilBar"><div id="oilFill"></div><div id="oilGlow"></div></div>
-      <p id="oilHint">Light shrinks as oil burns. Find oil flasks 油瓶.</p>
+      <p id="oilHint">Light shrinks as oil burns. Find oil flasks to refill.</p>
     </div>
     <div id="mapBox">
-      <div class="mapHead"><span>MAP 地图</span><span id="mapPct">0% explored</span></div>
+      <div class="mapHead"><span>MAP</span><span id="mapPct">0% explored</span></div>
       <canvas id="minimap" width="300" height="132"></canvas>
-      <p class="mapNote">Map fills as you explore · 走过才亮</p>
+      <p class="mapNote">The map fills in as you explore.</p>
     </div>
     <div id="legend">
-      <span><i class="dot exitDot"></i>EXIT 灯塔门</span>
-      <span><i class="dot oilDot"></i>oil 油瓶</span>
-      <span><i class="dot keyDot"></i>key 钥匙</span>
-      <span><i class="dot beastDot"></i>雾兽</span>
+      <span><i class="dot exitDot"></i>EXIT — lighthouse door</span>
+      <span><i class="dot oilDot"></i>oil flask</span>
+      <span><i class="dot keyDot"></i>brass key</span>
+      <span><i class="dot beastDot"></i>fog beast</span>
     </div>
-    <p id="objective">目标 Objective: reach the lit lighthouse door →</p>
+    <p id="objective">Objective: reach the lit lighthouse door →</p>
     <div class="btnRow">
-      <button id="pingBtn">◎ Echo ping 回声</button>
-      <button id="restartBtn">↺ Restart 重开</button>
+      <button id="pingBtn">Echo ping</button>
+      <button id="restartBtn">Restart</button>
       <button id="muteBtn">♪ Sound</button>
     </div>
     <p class="controls">WASD walk · Click = pathfind · Space echo</p>
   </aside>
 </main>
-<script type="module" src="src/main.js"></script>
+<script>
+"use strict";
+// Single-file build: all CSS/JS inlined, no ES modules, no external files,
+// so the game starts by double-clicking this file (file://) in Chrome.
+// ===== game/src/config.js (inlined for file:// play) =====
+// config.js — levels, palette and tuning for Fog Harbor Lighthouse. One job: the numbers.
+const LEVELS = [
+  { name: "Mist over the Pier", en: "Mist over the Pier", w: 19, h: 13, seed: 1201, oil: 100, flasks: 3, beasts: 0, currents: 0, tideGate: false, par: 46 },
+  { name: "Tidewater Lane", en: "Tidewater Lane", w: 21, h: 15, seed: 2407, oil: 96, flasks: 4, beasts: 1, currents: 3, tideGate: false, par: 62 },
+  { name: "Wreck Cove", en: "Wreck Cove", w: 23, h: 15, seed: 3611, oil: 92, flasks: 4, beasts: 1, currents: 4, tideGate: true, par: 78 },
+  { name: "The Fog Beast's Nest", en: "The Fog Beast's Nest", w: 25, h: 17, seed: 4813, oil: 90, flasks: 5, beasts: 2, currents: 5, tideGate: true, par: 96 },
+  { name: "Heart of the Lighthouse", en: "Heart of the Lighthouse", w: 27, h: 17, seed: 6029, oil: 88, flasks: 5, beasts: 2, currents: 6, tideGate: true, par: 112 },
+];
+const PALETTE = {
+  deep: "#071c2a", water: "#0d3348", waterHi: "#17506b",
+  floor: "#2b4a52", floorAlt: "#33565c", plank: "#3d5c55",
+  wallTop: "#5d7d84", wallTopHi: "#7fa0a3", wallSide: "#233f4a", wallDark: "#162c38",
+  moss: "#5f9e7a", sand: "#c9b083",
+  lamp: "#ffb84d", lampHi: "#ffe29a", coral: "#ff7a5c",
+  mist: "#cfe8e2", ink: "#e8f4ef", beast: "#b48ce8", key: "#ffe98a",
+};
+const TUNING = {
+  walkMs: 148, hurryMs: 96, oilPerStep: 0.16, oilPerSecond: 0.32, hurryOil: 2.1,
+  flaskOil: 34, pingOil: 4, pingRadius: 6, pingCooldownMs: 1600,
+  beastStepMs: 430, beastDrain: 13, tideGateMs: 6000,
+  scoreFlask: 60, scoreKey: 120, scorePingReveal: 2, scoreLevel: 500,
+};
+// Deterministic seeded RNG (mulberry32) so every level is the same fair maze for every player.
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return function rng() {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function formatTime(seconds) {
+  const m = Math.floor(seconds / 60), s = seconds - m * 60;
+  return `${String(m).padStart(2, "0")}:${s.toFixed(1).padStart(4, "0")}`;
+}
+function rankFor(score, steps, par) {
+  if (score >= 2600 && steps <= par * 1.6) return "S · Keeper of the Light";
+  if (score >= 1900) return "A · Mistbreaker";
+  if (score >= 1200) return "B · Harbor Warden";
+  return "C · Shell Gatherer";
+}
+
+// ===== game/src/maze.js (inlined for file:// play) =====
+// maze.js — seeded maze generation with guaranteed solvability, plus BFS pathfinding.
+// Recursive-backtracker carving, then braiding (extra loops) so wrong turns cost oil, not the run.
+
+const WALL = 1, FLOOR = 0;
+const DIRS = [
+  { x: 1, y: 0, name: "right", arrow: "→" }, { x: -1, y: 0, name: "left", arrow: "←" },
+  { x: 0, y: 1, name: "down", arrow: "↓" }, { x: 0, y: -1, name: "up", arrow: "↑" },
+];
+const keyOf = (x, y) => `${x},${y}`;
+
+function generateMaze(level) {
+  const { w, h } = level, rng = makeRng(level.seed);
+  const grid = Array.from({ length: h }, () => Array(w).fill(WALL));
+  const stack = [{ x: 1, y: 1 }]; grid[1][1] = FLOOR;
+  while (stack.length) {
+    const cur = stack[stack.length - 1];
+    const next = DIRS.map(d => ({ x: cur.x + d.x * 2, y: cur.y + d.y * 2 }))
+      .filter(p => p.x > 0 && p.y > 0 && p.x < w - 1 && p.y < h - 1 && grid[p.y][p.x] === WALL);
+    if (!next.length) { stack.pop(); continue; }
+    const pick = next[Math.floor(rng() * next.length)];
+    grid[(cur.y + pick.y) / 2][(cur.x + pick.x) / 2] = FLOOR;
+    grid[pick.y][pick.x] = FLOOR; stack.push(pick);
+  }
+  // Braid: knock through some dead-end walls to make loops and shortcuts.
+  let braided = 0;
+  for (let y = 1; y < h - 1 && braided < w; y++) for (let x = 1; x < w - 1; x++) {
+    if (grid[y][x] !== WALL) continue;
+    const horiz = grid[y][x - 1] === FLOOR && grid[y][x + 1] === FLOOR;
+    const vert = grid[y - 1][x] === FLOOR && grid[y + 1][x] === FLOOR;
+    if ((horiz || vert) && rng() < 0.16) { grid[y][x] = FLOOR; braided++; }
+  }
+  const start = { x: 1, y: 1 }, exit = { x: w - 2, y: h - 2 };
+  grid[exit.y][exit.x] = FLOOR;
+  const solution = findPath(grid, start, exit, new Set());
+  // Brass gate: a locked door ON the solution path, key hidden in a far branch.
+  const doorAt = solution[Math.floor(solution.length * 0.62)];
+  const dist = distanceMap(grid, start);
+  const floors = [];
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++)
+    if (grid[y][x] === FLOOR) floors.push({ x, y, d: dist.get(keyOf(x, y)) ?? 0 });
+  const byFar = [...floors].sort((a, b) => b.d - a.d);
+  const used = new Set([keyOf(start.x, start.y), keyOf(exit.x, exit.y), keyOf(doorAt.x, doorAt.y)]);
+  const take = (pred) => {
+    const c = byFar.find(p => !used.has(keyOf(p.x, p.y)) && pred(p));
+    if (c) used.add(keyOf(c.x, c.y));
+    return c ? { x: c.x, y: c.y } : null;
+  };
+  // The key MUST be reachable without passing the locked door, or the level is impossible.
+  const preDoor = distanceMap(grid, start, new Set([keyOf(doorAt.x, doorAt.y)]));
+  const brassKey = take(p => preDoor.has(keyOf(p.x, p.y)) && p.d > solution.length * 0.3)
+    || take(p => preDoor.has(keyOf(p.x, p.y)));
+  const flasks = [];
+  for (let i = 0; i < level.flasks; i++) {
+    const spot = take(p => p.d > 6 && flasks.every(f => Math.abs(f.x - p.x) + Math.abs(f.y - p.y) > 5));
+    if (spot) flasks.push({ ...spot, taken: false, bob: rng() * 6.28 });
+  }
+  // Tide currents: one-way pushes placed on straight corridor cells.
+  const currents = [];
+  for (let i = 0; i < level.currents; i++) {
+    const spot = take(p => DIRS.some(d => grid[p.y + d.y]?.[p.x + d.x] === FLOOR && grid[p.y - d.y]?.[p.x - d.x] === FLOOR));
+    if (!spot) break;
+    const dir = DIRS.find(d => grid[spot.y + d.y]?.[spot.x + d.x] === FLOOR && grid[spot.y - d.y]?.[spot.x - d.x] === FLOOR);
+    currents.push({ ...spot, dir });
+  }
+  // Tide gate: a shifting wall on a loop cell, opening and closing with the tide.
+  let tideGate = null;
+  if (level.tideGate) {
+    const spot = take(p => p.d > solution.length * 0.3);
+    if (spot) tideGate = { ...spot, open: true };
+  }
+  const beasts = [];
+  for (let i = 0; i < level.beasts; i++) {
+    const spot = take(p => p.d > solution.length * 0.55);
+    if (spot) beasts.push({ x: spot.x, y: spot.y, px: spot.x, py: spot.y, home: { ...spot }, phase: rng() * 6.28 });
+  }
+  return { grid, w, h, start, exit, solution, door: { ...doorAt, open: false }, brassKey, flasks, currents, tideGate, beasts };
+}
+
+function isOpen(maze, x, y, state) {
+  if (x < 0 || y < 0 || x >= maze.w || y >= maze.h) return false;
+  if (maze.grid[y][x] === WALL) return false;
+  if (maze.door.x === x && maze.door.y === y && !maze.door.open && !state.hasKey) return false;
+  if (maze.tideGate && maze.tideGate.x === x && maze.tideGate.y === y && !maze.tideGate.open) return false;
+  return true;
+}
+
+function findPath(grid, from, to, blocked) {
+  const prev = new Map([[keyOf(from.x, from.y), null]]), queue = [from];
+  while (queue.length) {
+    const cur = queue.shift();
+    if (cur.x === to.x && cur.y === to.y) break;
+    for (const d of DIRS) {
+      const nx = cur.x + d.x, ny = cur.y + d.y, k = keyOf(nx, ny);
+      if (prev.has(k) || blocked.has(k)) continue;
+      if (ny < 0 || nx < 0 || ny >= grid.length || nx >= grid[0].length || grid[ny][nx] === WALL) continue;
+      prev.set(k, cur); queue.push({ x: nx, y: ny });
+    }
+  }
+  if (!prev.has(keyOf(to.x, to.y))) return [];
+  const path = []; let cur = to;
+  while (cur) { path.unshift({ x: cur.x, y: cur.y }); cur = prev.get(keyOf(cur.x, cur.y)); }
+  return path;
+}
+
+function pathForPlayer(maze, from, to, state) {
+  const blocked = new Set();
+  if (!maze.door.open && !state.hasKey) blocked.add(keyOf(maze.door.x, maze.door.y));
+  if (maze.tideGate && !maze.tideGate.open) blocked.add(keyOf(maze.tideGate.x, maze.tideGate.y));
+  return findPath(maze.grid, from, to, blocked);
+}
+
+function distanceMap(grid, from, blocked = new Set()) {
+  const dist = new Map([[keyOf(from.x, from.y), 0]]), queue = [from];
+  while (queue.length) {
+    const cur = queue.shift(), d = dist.get(keyOf(cur.x, cur.y));
+    for (const dir of DIRS) {
+      const nx = cur.x + dir.x, ny = cur.y + dir.y, k = keyOf(nx, ny);
+      if (dist.has(k) || blocked.has(k) || ny < 0 || nx < 0 || ny >= grid.length || nx >= grid[0].length) continue;
+      if (grid[ny][nx] === WALL) continue;
+      dist.set(k, d + 1); queue.push({ x: nx, y: ny });
+    }
+  }
+  return dist;
+}
+
+// ===== game/src/audio.js (inlined for file:// play) =====
+// audio.js — procedural WebAudio: lamp, water, footsteps, pickups, the fog beast. No audio files.
+let actx = null, master = null, muted = false, ambientStarted = false;
+
+function ensureAudio() {
+  if (actx) { if (actx.state === "suspended") actx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  actx = new AC();
+  master = actx.createGain(); master.gain.value = 0.5; master.connect(actx.destination);
+  startAmbient();
+}
+function toggleMute() {
+  muted = !muted;
+  if (master) master.gain.value = muted ? 0 : 0.5;
+  return muted;
+}
+function tone(freq, dur, type = "sine", vol = 0.18, slideTo = null, delay = 0) {
+  if (!actx || muted) return;
+  const t = actx.currentTime + delay, osc = actx.createOscillator(), g = actx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + dur + 0.05);
+}
+function noiseBurst(dur, vol, filterFreq, delay = 0) {
+  if (!actx || muted) return;
+  const t = actx.currentTime + delay, len = Math.floor(actx.sampleRate * dur);
+  const buf = actx.createBuffer(1, len, actx.sampleRate), data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = actx.createBufferSource(); src.buffer = buf;
+  const filter = actx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = filterFreq;
+  const g = actx.createGain(); g.gain.value = vol;
+  src.connect(filter); filter.connect(g); g.connect(master); src.start(t);
+}
+// Slow harbor wash: filtered noise swelling like waves against the pier, plus a distant bell.
+function startAmbient() {
+  if (!actx || ambientStarted) return; ambientStarted = true;
+  const len = actx.sampleRate * 4, buf = actx.createBuffer(1, len, actx.sampleRate), data = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { const white = Math.random() * 2 - 1; last = (last + 0.02 * white) / 1.02; data[i] = last * 3.2; }
+  const src = actx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const filter = actx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 420;
+  const g = actx.createGain(); g.gain.value = 0.05;
+  const lfo = actx.createOscillator(), lfoGain = actx.createGain();
+  lfo.frequency.value = 0.09; lfoGain.gain.value = 0.028;
+  lfo.connect(lfoGain); lfoGain.connect(g.gain);
+  src.connect(filter); filter.connect(g); g.connect(master); src.start(); lfo.start();
+}
+const sfx = {
+  step() { noiseBurst(0.07, 0.05, 900); },
+  bump() { tone(92, 0.12, "triangle", 0.16, 60); noiseBurst(0.06, 0.06, 500); },
+  flask() { tone(660, 0.16, "sine", 0.16); tone(990, 0.24, "sine", 0.14, null, 0.07); noiseBurst(0.18, 0.04, 2400); },
+  key() { tone(1175, 0.14, "triangle", 0.16); tone(1568, 0.3, "triangle", 0.15, null, 0.09); },
+  door() { tone(196, 0.4, "sawtooth", 0.05, 147); noiseBurst(0.35, 0.07, 700); tone(523, 0.3, "sine", 0.12, null, 0.22); },
+  ping() { tone(880, 0.7, "sine", 0.13, 1760); tone(1320, 0.9, "sine", 0.06, 1980, 0.05); },
+  current() { noiseBurst(0.3, 0.1, 1400); tone(392, 0.28, "sine", 0.08, 587); },
+  beast() { tone(220, 0.5, "sawtooth", 0.1, 110); tone(233, 0.5, "sawtooth", 0.08, 116, 0.03); noiseBurst(0.4, 0.08, 600); },
+  tideGate() { tone(147, 0.5, "triangle", 0.1, 98); noiseBurst(0.45, 0.06, 500); },
+  lowOil() { tone(740, 0.18, "square", 0.045); tone(740, 0.18, "square", 0.045, null, 0.22); },
+  win() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.55, "triangle", 0.16, null, i * 0.13)); },
+  lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.6, "triangle", 0.14, null, i * 0.18)); },
+};
+
+// ===== game/src/render.js (inlined for file:// play) =====
+const P = PALETTE; // was: import { PALETTE as P }
+// render.js — all drawing: pseudo-3D harbor walls, lamp light in fog, lighthouse exit, minimap.
+// Canvas-drawn art only (no image files), layered light/shadow, animated water, mist and particles.
+
+const particles = [], floaters = [];
+function spawnBurst(x, y, color, n = 16, speed = 2.4) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, v = (0.4 + Math.random()) * speed;
+    particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.7, life: 1, decay: 0.016 + Math.random() * 0.02, color, r: 2 + Math.random() * 3.4 });
+  }
+}
+function spawnFloater(x, y, text, color = "#ffe29a") {
+  floaters.push({ x, y, text, color, life: 1 });
+}
+function hash(x, y) { let n = (x * 374761393 + y * 668265263) ^ 0x5bf03635; n = (n ^ (n >> 13)) * 1274126177; return ((n ^ (n >> 16)) >>> 0) / 4294967295; }
+function layout(maze, W = 880, H = 660) {
+  const cell = Math.floor(Math.min((W - 56) / maze.w, (H - 118) / maze.h));
+  return { cell, ox: Math.round((W - cell * maze.w) / 2), oy: Math.round((H - cell * maze.h) / 2) + 30 };
+}
+const cx = (L, x) => L.ox + (x + 0.5) * L.cell;
+const cy = (L, y) => L.oy + (y + 0.5) * L.cell;
+
+function drawScene(ctx, state, now) {
+  const { maze } = state, L = layout(maze), t = now / 1000;
+  drawHarborWater(ctx, t);
+  ctx.save();
+  if (state.shake > 0.2) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+  drawFloor(ctx, state, L, t);
+  drawCurrents(ctx, state, L, t);
+  drawPickups(ctx, state, L, t);
+  drawWalls(ctx, state, L, t);
+  drawGateAndDoor(ctx, state, L, t);
+  drawLighthouseExit(ctx, state, L, t);
+  for (const beast of maze.beasts) drawFogBeast(ctx, beast, L, t);
+  drawPlayer(ctx, state, L, t);
+  drawFogAndLight(ctx, state, L, t);
+  drawPingRing(ctx, state, L, t);
+  drawParticles(ctx);
+  drawFloaters(ctx);
+  ctx.restore();
+  drawSceneTitle(ctx, state, t);
+}
+
+function drawHarborWater(ctx, t) {
+  const g = ctx.createLinearGradient(0, 0, 0, 660);
+  g.addColorStop(0, "#0e3a50"); g.addColorStop(0.55, "#0a2c40"); g.addColorStop(1, "#061e2e");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 880, 660);
+  ctx.strokeStyle = "rgba(140,210,200,0.16)"; ctx.lineWidth = 2;
+  for (let i = 0; i < 26; i++) {
+    const y = 18 + i * 26 + Math.sin(t * 0.7 + i) * 3, x = (hash(i, 7) * 820 + t * (6 + i % 5)) % 900 - 20;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 22, y - 5, x + 44, y); ctx.quadraticCurveTo(x + 66, y + 5, x + 88, y); ctx.stroke();
+  }
+  // Moon glow top-left, soft and calm.
+  const moon = ctx.createRadialGradient(42, 150, 4, 42, 150, 120);
+  moon.addColorStop(0, "rgba(255,244,205,0.5)"); moon.addColorStop(0.18, "rgba(255,244,205,0.16)"); moon.addColorStop(1, "rgba(255,244,205,0)");
+  ctx.fillStyle = moon; ctx.fillRect(0, 30, 200, 260);
+  ctx.fillStyle = "#fff3cf"; ctx.beginPath(); ctx.arc(42, 150, 16, 0, 6.283); ctx.fill();
+  ctx.fillStyle = "rgba(220,205,160,0.5)";
+  ctx.beginPath(); ctx.arc(36, 145, 3.4, 0, 6.283); ctx.arc(49, 156, 2.6, 0, 6.283); ctx.fill();
+}
+
+function drawFloor(ctx, state, L, t) {
+  const { maze } = state, c = L.cell;
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  roundRect(ctx, L.ox - 12, L.oy - 4, maze.w * c + 24, maze.h * c + 26, 18); ctx.fill();
+  for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
+    if (maze.grid[y][x] === WALL) continue;
+    const px = L.ox + x * c, py = L.oy + y * c, h = hash(x, y);
+    ctx.fillStyle = h > 0.5 ? "#c8b489" : "#b7a37c";
+    ctx.fillRect(px, py, c, c);
+    ctx.strokeStyle = "rgba(10,30,38,0.35)"; ctx.lineWidth = 1;
+    ctx.strokeRect(px + 0.5, py + 0.5, c - 1, c - 1);
+    if (h > 0.78) { // wet cobble puddle catching the light
+      ctx.fillStyle = "rgba(150,215,220,0.20)";
+      ctx.beginPath(); ctx.ellipse(px + c * (0.3 + h * 0.4), py + c * 0.62, c * 0.26, c * 0.1, 0, 0, 6.283); ctx.fill();
+    }
+    if (h < 0.14) { ctx.fillStyle = "rgba(95,158,122,0.5)"; ctx.beginPath(); ctx.arc(px + c * 0.2, py + c * 0.8, 2.4, 0, 6.283); ctx.fill(); }
+  }
+  // Start pier marker.
+  ctx.fillStyle = "rgba(201,176,131,0.9)";
+  ctx.font = `700 ${Math.max(11, c * 0.36)}px sans-serif`; ctx.textAlign = "center";
+  ctx.fillText("⚓", cx(L, maze.start.x), cy(L, maze.start.y) + c * 0.14);
+}
+
+function drawWalls(ctx, state, L) {
+  const { maze } = state, c = L.cell, lift = Math.max(5, c * 0.24);
+  for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
+    if (maze.grid[y][x] !== WALL) continue;
+    const px = L.ox + x * c, py = L.oy + y * c, h = hash(x * 3, y * 5);
+    const belowOpen = y + 1 < maze.h && maze.grid[y + 1][x] !== WALL;
+    if (belowOpen) { // south face: the pseudo-3D drop
+      const side = ctx.createLinearGradient(0, py + c - lift, 0, py + c + lift * 0.4);
+      side.addColorStop(0, P.wallSide); side.addColorStop(1, P.wallDark);
+      ctx.fillStyle = side; ctx.fillRect(px, py + c - lift, c, lift * 1.35);
+      ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.fillRect(px, py + c + lift * 0.28, c, 3);
+    }
+    const top = ctx.createLinearGradient(px, py - lift, px, py + c - lift);
+    top.addColorStop(0, h > 0.5 ? "#2e5561" : "#264854"); top.addColorStop(1, "#17313c");
+    ctx.fillStyle = top;
+    roundRect(ctx, px + 1, py - lift + 1, c - 2, c - 2, Math.min(7, c * 0.2)); ctx.fill();
+    ctx.strokeStyle = "rgba(170,220,205,0.28)"; ctx.lineWidth = 1;
+    roundRect(ctx, px + 1.5, py - lift + 1.5, c - 3, c - 3, Math.min(7, c * 0.2)); ctx.stroke();
+    if (h > 0.72) { // moss cap
+      ctx.fillStyle = "rgba(95,158,122,0.75)";
+      ctx.beginPath(); ctx.ellipse(px + c * (0.25 + h * 0.45), py - lift + c * 0.3, c * 0.2, c * 0.09, 0.4, 0, 6.283); ctx.fill();
+    }
+    if (h < 0.1) { // tiny harbor lantern on some wall tops
+      ctx.fillStyle = "rgba(255,210,120,0.95)";
+      ctx.beginPath(); ctx.arc(px + c / 2, py - lift + c * 0.42, 3, 0, 6.283); ctx.fill();
+      const glow = ctx.createRadialGradient(px + c / 2, py - lift + c * 0.42, 1, px + c / 2, py - lift + c * 0.42, c * 0.85);
+      glow.addColorStop(0, "rgba(255,196,96,0.30)"); glow.addColorStop(1, "rgba(255,196,96,0)");
+      ctx.fillStyle = glow; ctx.fillRect(px - c * 0.4, py - lift - c * 0.4, c * 1.8, c * 1.8);
+    }
+  }
+}
+
+function drawCurrents(ctx, state, L, t) {
+  const c = L.cell;
+  for (const cur of state.maze.currents) {
+    const px = L.ox + cur.x * c, py = L.oy + cur.y * c;
+    ctx.fillStyle = "rgba(64,160,190,0.4)"; roundRect(ctx, px + 2, py + 2, c - 4, c - 4, 8); ctx.fill();
+    ctx.save(); ctx.translate(cx(L, cur.x), cy(L, cur.y));
+    ctx.rotate(Math.atan2(cur.dir.y, cur.dir.x));
+    ctx.strokeStyle = "rgba(220,250,255,0.95)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+    for (let i = -1; i <= 1; i++) {
+      const off = ((t * 22 + i * 9) % 18) - 9;
+      ctx.beginPath(); ctx.moveTo(off - 6, -6); ctx.lineTo(off + 3, 0); ctx.lineTo(off - 6, 6); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawPickups(ctx, state, L, t) {
+  const { maze } = state, c = L.cell;
+  for (const f of maze.flasks) {
+    if (f.taken) continue;
+    const x = cx(L, f.x), y = cy(L, f.y) + Math.sin(t * 2.4 + f.bob) * 2.5;
+    const glow = ctx.createRadialGradient(x, y, 1, x, y, c * 0.95);
+    glow.addColorStop(0, "rgba(255,170,70,0.5)"); glow.addColorStop(1, "rgba(255,170,70,0)");
+    ctx.fillStyle = glow; ctx.fillRect(x - c, y - c, c * 2, c * 2);
+    ctx.fillStyle = "#8a5a2b"; roundRect(ctx, x - 3, y - c * 0.34, 6, 6, 2); ctx.fill(); // cork
+    const body = ctx.createLinearGradient(x, y - c * 0.28, x, y + c * 0.32);
+    body.addColorStop(0, "#ffd98f"); body.addColorStop(1, "#ff8a3d");
+    ctx.fillStyle = body; roundRect(ctx, x - c * 0.19, y - c * 0.26, c * 0.38, c * 0.58, c * 0.16); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.75)"; roundRect(ctx, x - c * 0.11, y - c * 0.18, c * 0.09, c * 0.34, 3); ctx.fill();
+    ctx.fillStyle = "#fff3d6"; ctx.font = `800 ${Math.max(10, c * 0.3)}px sans-serif`; ctx.textAlign = "center";
+    ctx.fillText("OIL", x, y + c * 0.14);
+  }
+  if (maze.brassKey && !state.hasKey && !state.keyTaken) {
+    const x = cx(L, maze.brassKey.x), y = cy(L, maze.brassKey.y) + Math.sin(t * 3) * 3;
+    const glow = ctx.createRadialGradient(x, y, 1, x, y, c * 1.05);
+    glow.addColorStop(0, "rgba(255,233,138,0.55)"); glow.addColorStop(1, "rgba(255,233,138,0)");
+    ctx.fillStyle = glow; ctx.fillRect(x - c, y - c, c * 2, c * 2);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-0.6 + Math.sin(t * 2) * 0.12);
+    ctx.strokeStyle = P.key; ctx.lineWidth = Math.max(3, c * 0.11); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(-c * 0.16, 0, c * 0.17, 0, 6.283); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(c * 0.36, 0);
+    ctx.moveTo(c * 0.24, 0); ctx.lineTo(c * 0.24, c * 0.16);
+    ctx.moveTo(c * 0.36, 0); ctx.lineTo(c * 0.36, c * 0.2); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawGateAndDoor(ctx, state, L, t) {
+  const { maze } = state, c = L.cell;
+  const gate = maze.tideGate;
+  if (gate) {
+    const px = L.ox + gate.x * c, py = L.oy + gate.y * c;
+    const rise = gate.open ? 0.18 : 1;
+    ctx.fillStyle = "rgba(23,80,107,0.55)"; ctx.fillRect(px + 2, py + c - 6, c - 4, 5);
+    const slab = ctx.createLinearGradient(px, py, px, py + c);
+    slab.addColorStop(0, "#7d97a0"); slab.addColorStop(1, "#33525e");
+    ctx.fillStyle = slab;
+    roundRect(ctx, px + 2, py + c * (1 - rise) - 4, c - 4, c * rise, 6); ctx.fill();
+    ctx.strokeStyle = "rgba(220,250,255,0.8)"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i <= 4; i++) ctx.lineTo(px + 4 + (c - 8) * i / 4, py + c - 4 + Math.sin(t * 4 + i * 1.6) * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#dff6ff"; ctx.font = `700 ${Math.max(10, c * 0.3)}px sans-serif`; ctx.textAlign = "center";
+    ctx.fillText(gate.open ? "GATE OPEN" : "GATE SHUT", cx(L, gate.x), py - 6);
+  }
+  const door = maze.door, px = L.ox + door.x * c, py = L.oy + door.y * c;
+  if (!door.open) {
+    ctx.fillStyle = "#4a3421"; roundRect(ctx, px + 2, py - c * 0.18, c - 4, c * 1.12, 7); ctx.fill();
+    ctx.strokeStyle = "#2c1d10"; ctx.lineWidth = 2;
+    for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(px + c * i / 4, py - c * 0.14); ctx.lineTo(px + c * i / 4, py + c * 0.9); ctx.stroke(); }
+    ctx.strokeStyle = "#c9a24d"; ctx.lineWidth = 3;
+    roundRect(ctx, px + 4, py - c * 0.1, c - 8, c * 0.96, 6); ctx.stroke();
+    const lx = cx(L, door.x), ly = cy(L, door.y);
+    ctx.fillStyle = state.hasKey ? "#ffe98a" : "#d8d8d8";
+    roundRect(ctx, lx - 8, ly - 2, 16, 15, 4); ctx.fill();
+    ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.arc(lx, ly - 3, 6.5, Math.PI, 0); ctx.stroke();
+    ctx.fillStyle = "#3a2a12"; ctx.beginPath(); ctx.arc(lx, ly + 5, 3, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#ffe9b0"; ctx.font = `800 ${Math.max(10, c * 0.3)}px sans-serif`; ctx.textAlign = "center";
+    ctx.fillText(state.hasKey ? "UNLOCK!" : "COPPER DOOR", lx, py - c * 0.3);
+  } else {
+    ctx.fillStyle = "rgba(255,217,143,0.28)"; roundRect(ctx, px + 2, py + 2, c - 4, c - 4, 8); ctx.fill();
+  }
+}
+
+function drawLighthouseExit(ctx, state, L, t) {
+  const { maze } = state, c = L.cell, x = cx(L, maze.exit.x), baseY = L.oy + (maze.exit.y + 1) * c;
+  // Rotating beam first, under the tower.
+  const beamA = t * 0.55, beamLen = c * 6.4;
+  for (const flip of [0, Math.PI]) {
+    const a = beamA + flip, grad = ctx.createLinearGradient(x, baseY - c * 2.5, x + Math.cos(a) * beamLen, baseY - c * 2.5 + Math.sin(a) * beamLen * 0.35);
+    grad.addColorStop(0, "rgba(255,226,154,0.42)"); grad.addColorStop(1, "rgba(255,226,154,0)");
+    ctx.fillStyle = grad; ctx.beginPath();
+    ctx.moveTo(x, baseY - c * 2.5);
+    ctx.lineTo(x + Math.cos(a - 0.13) * beamLen, baseY - c * 2.5 + Math.sin(a - 0.13) * beamLen * 0.35);
+    ctx.lineTo(x + Math.cos(a + 0.13) * beamLen, baseY - c * 2.5 + Math.sin(a + 0.13) * beamLen * 0.35);
+    ctx.closePath(); ctx.fill();
+  }
+  const glow = ctx.createRadialGradient(x, baseY - c * 0.6, 2, x, baseY - c * 0.6, c * 2.3);
+  glow.addColorStop(0, "rgba(255,205,100,0.55)"); glow.addColorStop(1, "rgba(255,205,100,0)");
+  ctx.fillStyle = glow; ctx.fillRect(x - c * 2.4, baseY - c * 3, c * 4.8, c * 4.4);
+  // Tower: striped, tapered, with a lit door at its foot — the way out.
+  const tw = c * 1.08, th = c * 3.0, tx = x - tw / 2, ty = baseY - th;
+  ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.beginPath(); ctx.ellipse(x, baseY + 3, tw * 0.72, 7, 0, 0, 6.283); ctx.fill();
+  for (let i = 0; i < 5; i++) {
+    const y0 = ty + th * i / 5, inset = i * 1.6;
+    ctx.fillStyle = i % 2 ? "#e8f0ec" : "#e2604d";
+    ctx.beginPath();
+    ctx.moveTo(tx + inset, y0 + th / 5); ctx.lineTo(tx + tw - inset, y0 + th / 5);
+    ctx.lineTo(tx + tw - inset - 1.6, y0); ctx.lineTo(tx + inset + 1.6, y0);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = "#223f4a"; roundRect(ctx, tx + tw * 0.14, ty - c * 0.34, tw * 0.72, c * 0.36, 5); ctx.fill();
+  const lampGlow = 0.75 + Math.sin(t * 5) * 0.25;
+  ctx.fillStyle = `rgba(255,226,154,${lampGlow})`;
+  roundRect(ctx, tx + tw * 0.3, ty - c * 0.28, tw * 0.4, c * 0.24, 4); ctx.fill();
+  ctx.fillStyle = "#8c3b30";
+  ctx.beginPath(); ctx.moveTo(tx + tw * 0.08, ty - c * 0.34); ctx.lineTo(x, ty - c * 0.78); ctx.lineTo(tx + tw * 0.92, ty - c * 0.34); ctx.closePath(); ctx.fill();
+  // Lit door.
+  const dw = c * 0.52, dh = c * 0.86;
+  const doorGrad = ctx.createLinearGradient(x, baseY - dh, x, baseY);
+  doorGrad.addColorStop(0, "#ffe9b0"); doorGrad.addColorStop(1, "#ffb84d");
+  ctx.fillStyle = doorGrad;
+  ctx.beginPath();
+  ctx.moveTo(x - dw / 2, baseY); ctx.lineTo(x - dw / 2, baseY - dh + dw / 2);
+  ctx.arc(x, baseY - dh + dw / 2, dw / 2, Math.PI, 0); ctx.lineTo(x + dw / 2, baseY); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#7a4a1e"; ctx.lineWidth = 2.4; ctx.stroke();
+  // EXIT flag label, readable at thumbnail size.
+  ctx.font = `900 ${Math.max(15, c * 0.52)}px sans-serif`; ctx.textAlign = "center";
+  const label = "EXIT", wLabel = ctx.measureText(label).width + 22;
+  const labelX = Math.max(wLabel / 2 + 8, Math.min(872 - wLabel / 2, x));
+  ctx.fillStyle = "rgba(6,26,36,0.88)"; roundRect(ctx, labelX - wLabel / 2, ty - c * 1.42, wLabel, c * 0.72, 999); ctx.fill();
+  ctx.strokeStyle = "rgba(255,205,100,0.85)"; ctx.lineWidth = 1.6;
+  roundRect(ctx, labelX - wLabel / 2, ty - c * 1.42, wLabel, c * 0.72, 999); ctx.stroke();
+  ctx.fillStyle = "#ffd98f"; ctx.fillText(label, labelX, ty - c * 1.42 + c * 0.5);
+}
+
+function drawFogBeast(ctx, beast, L, t) {
+  const c = L.cell, x = L.ox + (beast.px + 0.5) * c, y = L.oy + (beast.py + 0.5) * c + Math.sin(t * 2.6 + beast.phase) * 3;
+  const glow = ctx.createRadialGradient(x, y, 2, x, y, c * 1.25);
+  glow.addColorStop(0, "rgba(150,110,220,0.4)"); glow.addColorStop(1, "rgba(150,110,220,0)");
+  ctx.fillStyle = glow; ctx.fillRect(x - c * 1.3, y - c * 1.3, c * 2.6, c * 2.6);
+  ctx.fillStyle = "rgba(74,54,110,0.92)";
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * 6.283 + t * 0.7, r = c * 0.3;
+    ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.4, r * (0.55 + hash(i, 3) * 0.3), 0, 6.283); ctx.fill();
+  }
+  ctx.beginPath(); ctx.arc(x, y, c * 0.34, 0, 6.283); ctx.fill();
+  // Two hungry eyes tracking the lamp.
+  for (const s of [-1, 1]) {
+    ctx.fillStyle = "#f4e9ff"; ctx.beginPath(); ctx.arc(x + s * c * 0.14, y - c * 0.06, c * 0.085, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#2a1845"; ctx.beginPath(); ctx.arc(x + s * c * 0.14, y - c * 0.05, c * 0.042, 0, 6.283); ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(244,233,255,0.9)"; ctx.lineWidth = 2; ctx.lineCap = "round";
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) { const fx = x - c * 0.15 + i * c * 0.1; ctx.moveTo(fx, y + c * 0.13); ctx.lineTo(fx + c * 0.04, y + c * 0.22); }
+  ctx.stroke();
+}
+
+function drawPlayer(ctx, state, L, t) {
+  const c = L.cell, p = state.player;
+  const x = L.ox + (p.px + 0.5) * c, y = L.oy + (p.py + 0.5) * c;
+  const moving = state.moving, bob = moving ? Math.abs(Math.sin(t * 15)) * c * 0.09 : Math.sin(t * 2.2) * 1.6;
+  const squash = moving ? 1 + Math.sin(t * 15) * 0.07 : 1;
+  // Lamp light pool under the keeper.
+  const pool = ctx.createRadialGradient(x, y, 2, x, y, c * (1.5 + state.oil / 55));
+  pool.addColorStop(0, "rgba(255,196,96,0.4)"); pool.addColorStop(1, "rgba(255,196,96,0)");
+  ctx.fillStyle = pool; ctx.fillRect(x - c * 3.4, y - c * 3.4, c * 6.8, c * 6.8);
+  ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.beginPath(); ctx.ellipse(x, y + c * 0.4, c * 0.3, c * 0.11, 0, 0, 6.283); ctx.fill();
+  ctx.save(); ctx.translate(x, y - bob); ctx.scale(p.face * (2 - squash) * 0.96 + 0.04, squash);
+  // Cloak body.
+  const cloak = ctx.createLinearGradient(0, -c * 0.42, 0, c * 0.42);
+  cloak.addColorStop(0, "#2e7d6b"); cloak.addColorStop(1, "#17463e");
+  ctx.fillStyle = cloak;
+  ctx.beginPath();
+  ctx.moveTo(-c * 0.3, c * 0.4); ctx.quadraticCurveTo(-c * 0.36, -c * 0.2, 0, -c * 0.42);
+  ctx.quadraticCurveTo(c * 0.36, -c * 0.2, c * 0.3, c * 0.4);
+  ctx.quadraticCurveTo(0, c * 0.3, -c * 0.3, c * 0.4); ctx.fill();
+  // Scarf flowing behind.
+  ctx.strokeStyle = "#ff7a5c"; ctx.lineWidth = c * 0.13; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-c * 0.08, -c * 0.22);
+  ctx.quadraticCurveTo(-c * 0.48, -c * 0.14 + Math.sin(t * 6) * 3, -c * 0.58, c * 0.08 + Math.sin(t * 6 + 1) * 4); ctx.stroke();
+  // Hood + face.
+  ctx.fillStyle = "#256657"; ctx.beginPath(); ctx.arc(0, -c * 0.34, c * 0.27, 0, 6.283); ctx.fill();
+  ctx.fillStyle = "#ffd9b3"; ctx.beginPath(); ctx.arc(c * 0.05, -c * 0.32, c * 0.19, 0, 6.283); ctx.fill();
+  ctx.fillStyle = "#263238";
+  ctx.beginPath(); ctx.arc(c * 0.11, -c * 0.35, 2.2, 0, 6.283); ctx.arc(c * 0.2, -c * 0.35, 2.2, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = "#b06a4a"; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(c * 0.15, -c * 0.27, c * 0.06, 0.2, 2.6); ctx.stroke();
+  // Arm + swinging lamp.
+  const swing = Math.sin(t * (moving ? 9 : 2.4)) * 0.22;
+  ctx.save(); ctx.translate(c * 0.24, -c * 0.12); ctx.rotate(swing);
+  ctx.strokeStyle = "#1d5548"; ctx.lineWidth = c * 0.13;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(c * 0.2, c * 0.14); ctx.stroke();
+  const lx = c * 0.26, ly = c * 0.3;
+  const flicker = 0.85 + Math.sin(t * 13) * 0.1 + Math.sin(t * 29) * 0.05;
+  const lg = ctx.createRadialGradient(lx, ly, 1, lx, ly, c * 0.85 * flicker);
+  lg.addColorStop(0, "rgba(255,226,154,0.85)"); lg.addColorStop(0.4, "rgba(255,184,77,0.35)"); lg.addColorStop(1, "rgba(255,184,77,0)");
+  ctx.fillStyle = lg; ctx.fillRect(lx - c, ly - c, c * 2, c * 2);
+  ctx.fillStyle = "#3a2c1a"; roundRect(ctx, lx - c * 0.13, ly - c * 0.2, c * 0.26, c * 0.4, 4); ctx.fill();
+  ctx.fillStyle = `rgba(255,226,154,${flicker})`; roundRect(ctx, lx - c * 0.09, ly - c * 0.14, c * 0.18, c * 0.28, 3); ctx.fill();
+  ctx.strokeStyle = "#3a2c1a"; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.arc(lx, ly - c * 0.2, c * 0.1, Math.PI, 0); ctx.stroke();
+  ctx.restore(); ctx.restore();
+}
+
+function drawFogAndLight(ctx, state, L, t) {
+  const { maze } = state, c = L.cell;
+  const px = L.ox + (state.player.px + 0.5) * c, py = L.oy + (state.player.py + 0.5) * c;
+  const lightR = c * (2.1 + (state.oil / 100) * 4.6);
+  // Per-cell mist: explored lanes stay readable, unexplored maze is a dim silhouette.
+  for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
+    const d = Math.hypot(cx(L, x) - px, cy(L, y) - py);
+    const seen = state.explored.has(`${x},${y}`);
+    let alpha = d < lightR * 0.55 ? 0 : Math.min(0.4, (d / lightR - 0.55) * 0.55);
+    if (!seen) alpha = Math.max(alpha, 0.16);
+    if (alpha > 0.02) { ctx.fillStyle = `rgba(9,28,42,${alpha})`; ctx.fillRect(L.ox + x * c, L.oy + y * c - c * 0.3, c, c * 1.3); }
+  }
+  // Drifting mist banks.
+  for (let i = 0; i < 9; i++) {
+    const mx = ((hash(i, 11) * 1000 + t * (7 + i * 2)) % 1020) - 70;
+    const my = 90 + hash(i, 23) * 500 + Math.sin(t * 0.4 + i * 2) * 16;
+    const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 130 + i * 12);
+    mg.addColorStop(0, "rgba(207,232,226,0.13)"); mg.addColorStop(1, "rgba(207,232,226,0)");
+    ctx.fillStyle = mg; ctx.fillRect(mx - 240, my - 160, 480, 320);
+  }
+  // Warm light halo + vignette.
+  const halo = ctx.createRadialGradient(px, py, lightR * 0.2, px, py, lightR * 1.35);
+  halo.addColorStop(0, "rgba(255,210,120,0.14)"); halo.addColorStop(0.75, "rgba(255,190,90,0.03)"); halo.addColorStop(1, "rgba(4,16,26,0.34)");
+  ctx.fillStyle = halo; ctx.fillRect(0, 0, 880, 660);
+  if (state.hurtFlash > 0) { ctx.fillStyle = `rgba(150,90,220,${state.hurtFlash * 0.22})`; ctx.fillRect(0, 0, 880, 660); }
+}
+
+function drawPingRing(ctx, state, L, t) {
+  if (!state.pingFx) return;
+  const age = state.frozen ? 0.38 : (performance.now() - state.pingFx.at) / 900;
+  if (age > 1) { state.pingFx = null; return; }
+  const x = cx(L, state.pingFx.x), y = cy(L, state.pingFx.y), c = L.cell;
+  for (let i = 0; i < 3; i++) {
+    const r = (age * 1.15 - i * 0.14) * c * 6.2;
+    if (r <= 0) continue;
+    ctx.strokeStyle = `rgba(160,240,225,${0.75 * (1 - age)})`; ctx.lineWidth = 3 - i * 0.7;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.stroke();
+  }
+}
+function drawParticles(ctx) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.045; p.life -= p.decay;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * p.life, 0, 6.283); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function drawFloaters(ctx) {
+  ctx.textAlign = "center"; ctx.font = "800 19px sans-serif";
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i]; f.y -= 0.75; f.life -= 0.014;
+    if (f.life <= 0) { floaters.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.min(1, f.life * 1.6);
+    ctx.lineWidth = 4; ctx.strokeStyle = "rgba(6,26,36,0.85)";
+    ctx.strokeText(f.text, f.x, f.y); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+}
+function drawSceneTitle(ctx, state, t) {
+  ctx.textAlign = "left";
+  ctx.font = "800 25px sans-serif"; ctx.fillStyle = "rgba(255,243,214,0.96)";
+  ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 8;
+  ctx.fillText(`Level ${state.levelIdx + 1} · ${state.level.name}`, 22, 38);
+  ctx.font = "600 14px sans-serif"; ctx.fillStyle = "rgba(191,227,216,0.95)";
+  ctx.fillText(`${state.level.en} · reach the lighthouse door before the oil dies`, 22, 60);
+  ctx.shadowBlur = 0;
+  if (state.oil < 24 && state.playing && Math.sin(t * 6) > 0) {
+    ctx.textAlign = "right"; ctx.font = "900 21px sans-serif"; ctx.fillStyle = "#ff9a7a";
+    ctx.fillText("LOW OIL", 858, 40);
+  }
+}
+
+function drawMinimap(ctx, state) {
+  const { maze } = state, W = ctx.canvas.width, H = ctx.canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const cell = Math.min((W - 16) / maze.w, (H - 16) / maze.h);
+  const ox = (W - cell * maze.w) / 2, oy = (H - cell * maze.h) / 2;
+  for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
+    const seen = state.explored.has(`${x},${y}`);
+    if (!seen) { ctx.fillStyle = "rgba(30,58,72,0.5)"; }
+    else ctx.fillStyle = maze.grid[y][x] === WALL ? "#41626d" : "#cfe8d8";
+    ctx.fillRect(ox + x * cell, oy + y * cell, Math.ceil(cell), Math.ceil(cell));
+  }
+  const dot = (p, color, r = cell * 0.52) => {
+    ctx.fillStyle = color; ctx.beginPath();
+    ctx.arc(ox + (p.x + 0.5) * cell, oy + (p.y + 0.5) * cell, Math.max(3.4, r), 0, 6.283); ctx.fill();
+    ctx.strokeStyle = "rgba(6,26,36,0.8)"; ctx.lineWidth = 1.4; ctx.stroke();
+  };
+  for (const f of maze.flasks) if (!f.taken && state.explored.has(`${f.x},${f.y}`)) dot(f, "#ff9a4d", cell * 0.4);
+  if (maze.brassKey && !state.keyTaken && state.explored.has(`${maze.brassKey.x},${maze.brassKey.y}`)) dot(maze.brassKey, "#ffe98a", cell * 0.46);
+  if (state.explored.has(`${maze.door.x},${maze.door.y}`) && !maze.door.open) dot(maze.door, "#c9a24d", cell * 0.46);
+  for (const b of maze.beasts) if (state.explored.has(`${b.x},${b.y}`)) dot(b, "#b48ce8", cell * 0.46);
+  // Exit always pulses once discovered; a faint beacon hints before that.
+  const exitSeen = state.explored.has(`${maze.exit.x},${maze.exit.y}`);
+  dot(maze.exit, exitSeen ? "#ffcf5e" : "rgba(255,207,94,0.45)", cell * 0.62);
+  ctx.fillStyle = "#ffd98f"; ctx.font = "900 11px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("EXIT", ox + (maze.exit.x + 0.5) * cell, oy + maze.exit.y * cell - 3);
+  dot(state.player, "#ff7a5c", cell * 0.58);
+  ctx.fillStyle = "#ffffff"; ctx.beginPath();
+  ctx.arc(ox + (state.player.x + 0.5) * cell, oy + (state.player.y + 0.5) * cell, 2, 0, 6.283); ctx.fill();
+}
+function roundRect(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y); ctx.arcTo(x + w, y, x + w, y + h, rr); ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr); ctx.arcTo(x, y, x + w, y, rr); ctx.closePath();
+}
+
+// ===== game/src/main.js (inlined for file:// play) =====
+// main.js — game state, input (keyboard + mouse pathfinding), rules and the HUD.
+// Fog Harbor Lighthouse: carry a shrinking lamp through five seeded fog mazes to the lit door.
+
+const $ = (id) => document.getElementById(id);
+const stage = $("stage"), ctx = stage.getContext("2d");
+const mapCtx = $("minimap").getContext("2d");
+const params = new URLSearchParams(location.search);
+const shotMode = params.get("shot"); // screenshot staging: cover | play | deep | win
+
+const state = {
+  levelIdx: 0, level: LEVELS[0], maze: null,
+  player: { x: 1, y: 1, px: 1, py: 1, face: 1 },
+  explored: new Set(), oil: 100, time: 0, steps: 0, score: 0,
+  hasKey: false, keyTaken: false, playing: false, moving: false,
+  queue: [], moveAnim: null, held: new Set(), hurry: false,
+  pingFx: null, lastPing: 0, shake: 0, hurtFlash: 0, beastTimer: 0, tideTimer: 0,
+  totalTime: 0, totalSteps: 0, lowOilWarned: false, finished: false,
+};
+let bannerTimer = null, lastFrame = performance.now(), hudTick = 0;
+
+function showBanner(text, ms = 2400) {
+  const b = $("banner"); b.textContent = text; b.hidden = false;
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => { b.hidden = true; }, ms);
+}
+function cellCenterPx(x, y) {
+  const L = layout(state.maze);
+  return { x: L.ox + (x + 0.5) * L.cell, y: L.oy + (y + 0.5) * L.cell };
+}
+function exploreAround(cx, cy, radius) {
+  let fresh = 0;
+  for (let y = cy - radius; y <= cy + radius; y++) for (let x = cx - radius; x <= cx + radius; x++) {
+    if (x < 0 || y < 0 || x >= state.maze.w || y >= state.maze.h) continue;
+    if (Math.hypot(x - cx, y - cy) > radius + 0.4) continue;
+    const k = `${x},${y}`;
+    if (!state.explored.has(k)) { state.explored.add(k); fresh++; }
+  }
+  return fresh;
+}
+function startLevel(idx, keepScore = true) {
+  state.levelIdx = idx; state.level = LEVELS[idx];
+  state.maze = generateMaze(state.level);
+  state.player = { x: state.maze.start.x, y: state.maze.start.y, px: state.maze.start.x, py: state.maze.start.y, face: 1 };
+  state.explored = new Set(); exploreAround(state.player.x, state.player.y, 3);
+  state.oil = state.level.oil; state.time = 0; state.steps = 0;
+  if (!keepScore) { state.score = 0; state.totalTime = 0; state.totalSteps = 0; }
+  state.hasKey = false; state.keyTaken = false; state.queue = []; state.moveAnim = null;
+  state.beastTimer = 0; state.tideTimer = 0; state.lowOilWarned = false; state.finished = false;
+  $("levelName").textContent = `Level ${idx + 1} · ${state.level.name}`;
+  $("levelDots").textContent = LEVELS.map((_, i) => i < idx ? "●" : i === idx ? "◉" : "○").join("");
+  $("objective").textContent = idx === 0
+    ? "Objective: find the brass key, open the copper door, reach the EXIT →"
+    : `Objective: ${state.level.en} — key, copper door, then the lit EXIT →`;
+  updateHud(true);
+}
+function beginRun() {
+  ensureAudio();
+  $("overlay").hidden = true;
+  state.playing = true;
+  startLevel(0, false);
+  showBanner("The lamp is lit — find the brass key, reach the lighthouse door!");
+}
+function tryStep(dir) {
+  if (!state.playing || state.moveAnim) return false;
+  const nx = state.player.x + dir.x, ny = state.player.y + dir.y;
+  const door = state.maze.door;
+  if (door.x === nx && door.y === ny && !door.open) {
+    if (state.hasKey) {
+      door.open = true; state.hasKey = false; sfx.door(); state.shake = 5;
+      const c = cellCenterPx(nx, ny);
+      spawnBurst(c.x, c.y, "#ffd98f", 26, 3); spawnFloater(c.x, c.y - 26, "Door open!");
+      showBanner("The copper door is open — the way to the lighthouse is clear!");
+    } else {
+      sfx.bump(); state.shake = 4;
+      showBanner("Locked — find the brass key first!", 1800);
+      return false;
+    }
+  }
+  if (!isOpen(state.maze, nx, ny, state)) { sfx.bump(); state.shake = Math.max(state.shake, 2.6); return false; }
+  const dur = state.hurry ? TUNING.hurryMs : TUNING.walkMs;
+  state.moveAnim = { fromX: state.player.x, fromY: state.player.y, toX: nx, toY: ny, t: 0, dur };
+  state.player.x = nx; state.player.y = ny;
+  if (dir.x) state.player.face = dir.x;
+  state.steps++; state.totalSteps++;
+  state.oil = Math.max(0, state.oil - TUNING.oilPerStep * (state.hurry ? TUNING.hurryOil : 1));
+  sfx.step();
+  return true;
+}
+function onArrive() {
+  const { x, y } = state.player, maze = state.maze;
+  exploreAround(x, y, 3);
+  for (const f of maze.flasks) {
+    if (!f.taken && f.x === x && f.y === y) {
+      f.taken = true; state.oil = Math.min(100, state.oil + TUNING.flaskOil);
+      state.score += TUNING.scoreFlask; sfx.flask();
+      const c = cellCenterPx(x, y);
+      spawnBurst(c.x, c.y, "#ffb84d", 22, 2.8); spawnFloater(c.x, c.y - 24, `OIL +${TUNING.flaskOil}`);
+      showBanner("Oil flask — lamp refilled!", 1500);
+    }
+  }
+  if (maze.brassKey && !state.keyTaken && maze.brassKey.x === x && maze.brassKey.y === y) {
+    state.keyTaken = true; state.hasKey = true; state.score += TUNING.scoreKey; sfx.key();
+    const c = cellCenterPx(x, y);
+    spawnBurst(c.x, c.y, "#ffe98a", 30, 3.2); spawnFloater(c.x, c.y - 26, "BRASS KEY!");
+    showBanner("Brass key found — now open the copper door!", 2200);
+  }
+  const current = maze.currents.find(cu => cu.x === x && cu.y === y);
+  if (current && !state.currentLock) {
+    const nx = x + current.dir.x, ny = y + current.dir.y;
+    if (isOpen(maze, nx, ny, state)) {
+      state.currentLock = true; sfx.current();
+      const c = cellCenterPx(x, y);
+      spawnBurst(c.x, c.y, "#9fe8ff", 18, 2.6); spawnFloater(c.x, c.y - 24, `Tide ${current.dir.arrow} push!`, "#bdf3ff");
+      state.queue.unshift(current.dir);
+      setTimeout(() => { state.currentLock = false; }, 420);
+    }
+  }
+  if (x === maze.exit.x && y === maze.exit.y) {
+    // The lighthouse door is barred by the copper-door mechanism: the key is never optional,
+    // even where a braided loop lets you slip around the gate itself.
+    if (maze.door.open) levelCleared();
+    else { sfx.bump(); state.shake = 4; showBanner("The lighthouse door is sealed — open the copper door with the brass key first!", 2400); }
+  }
+  updateHud(true);
+}
+function levelCleared() {
+  state.playing = false; state.finished = true; sfx.win();
+  const timeBonus = Math.max(0, Math.round(420 - state.time * 3));
+  const stepBonus = Math.max(0, Math.round((state.level.par * 1.8 - state.steps) * 2));
+  const oilBonus = Math.round(state.oil * 2);
+  const gained = TUNING.scoreLevel + timeBonus + stepBonus + oilBonus;
+  state.score += gained; state.totalTime += state.time;
+  const c = cellCenterPx(state.maze.exit.x, state.maze.exit.y);
+  for (let i = 0; i < 5; i++) setTimeout(() => spawnBurst(c.x + (Math.random() - 0.5) * 160, c.y - 60 - Math.random() * 90,
+    ["#ffd98f", "#9fe8d8", "#ff9a7a", "#ffe98a"][i % 4], 30, 3.6), i * 170);
+  state.shake = 3;
+  const last = state.levelIdx >= LEVELS.length - 1;
+  const card = document.querySelector(".card");
+  if (last) {
+    card.innerHTML = `<p class="kicker">THE LIGHT BURNS AGAIN</p><h1>You made it!</h1>
+      <p class="sub">YOU LIT THE FOG HARBOR</p>
+      <p class="story">Five mazes crossed, the bell rings over calm water.<br>
+      Total time <b>${formatTime(state.totalTime)}</b> · Steps <b>${state.totalSteps}</b><br>
+      Score <b>${state.score}</b> · Rank <b>${rankFor(state.score, state.totalSteps, 420)}</b></p>
+      <button id="startBtn">Play again</button>
+      <p class="tiny">Try for S rank: fewer steps, more oil left, faster echoes.</p>`;
+  } else {
+    card.innerHTML = `<p class="kicker">LEVEL CLEAR</p><h1>✦ ${state.level.name}</h1>
+      <p class="sub">${state.level.en.toUpperCase()}</p>
+      <p class="story">Time <b>${formatTime(state.time)}</b> · Steps <b>${state.steps}</b> (par ${state.level.par})<br>
+      Clear +${TUNING.scoreLevel} · Speed +${timeBonus} · Steps +${stepBonus} · Oil +${oilBonus}<br>
+      Level bonus <b>+${gained}</b> · Score <b>${state.score}</b></p>
+      <button id="startBtn">Next: Level ${state.levelIdx + 2} ${LEVELS[state.levelIdx + 1].name} →</button>
+      <p class="tiny">The mist thickens. The fog beast is listening for your lamp.</p>`;
+  }
+  $("overlay").hidden = false;
+  $("startBtn").addEventListener("click", () => {
+    ensureAudio(); $("overlay").hidden = true; state.playing = true;
+    if (last) startLevel(0, false); else startLevel(state.levelIdx + 1, true);
+    showBanner(`Level ${state.levelIdx + 1} · ${state.level.name}`);
+  });
+  updateHud(true);
+}
+function lampOut() {
+  state.playing = false; sfx.lose(); state.shake = 6;
+  const card = document.querySelector(".card");
+  card.innerHTML = `<p class="kicker">THE LAMP WENT OUT</p><h1>The fog took you</h1>
+    <p class="sub">THE MIST KEEPS THIS NIGHT</p>
+    <p class="story">Your oil ran dry in ${state.level.name} after ${formatTime(state.time)} and ${state.steps} steps.
+    Echo pings and hurrying burn oil — oil flasks and shorter routes keep the light alive.</p>
+    <button id="startBtn">Retry level ${state.levelIdx + 1}</button>
+    <p class="tiny">Score kept: ${state.score}. The lighthouse is still waiting.</p>`;
+  $("overlay").hidden = false;
+  $("startBtn").addEventListener("click", () => {
+    ensureAudio(); $("overlay").hidden = true; state.playing = true;
+    startLevel(state.levelIdx, true); showBanner("Relit — watch the oil this time.");
+  });
+}
+function echoPing() {
+  if (!state.playing) return;
+  const now = performance.now();
+  if (now - state.lastPing < TUNING.pingCooldownMs || state.oil <= TUNING.pingOil) return;
+  state.lastPing = now; state.oil -= TUNING.pingOil; sfx.ping();
+  const fresh = exploreAround(state.player.x, state.player.y, TUNING.pingRadius);
+  state.score += fresh * TUNING.scorePingReveal;
+  state.pingFx = { x: state.player.x, y: state.player.y, at: now };
+  const c = cellCenterPx(state.player.x, state.player.y);
+  spawnFloater(c.x, c.y - 30, `Echo +${fresh} tiles`, "#bdf3e8");
+  updateHud(true);
+}
+function moveBeasts(dt) {
+  state.beastTimer += dt;
+  if (state.beastTimer < TUNING.beastStepMs) return;
+  state.beastTimer = 0;
+  for (const beast of state.maze.beasts) {
+    const path = pathForPlayer(state.maze, beast, state.player, { hasKey: true });
+    const chase = path.length > 1 && path.length <= 9;
+    let next = null;
+    if (chase) next = path[1];
+    else {
+      const options = DIRS.map(d => ({ x: beast.x + d.x, y: beast.y + d.y }))
+        .filter(p => isOpen(state.maze, p.x, p.y, { hasKey: true }));
+      if (options.length) next = options[Math.floor(Math.random() * options.length)];
+    }
+    if (next) { beast.x = next.x; beast.y = next.y; }
+    if (beast.x === state.player.x && beast.y === state.player.y && state.playing) {
+      state.oil = Math.max(0, state.oil - TUNING.beastDrain);
+      state.hurtFlash = 1; state.shake = 9; sfx.beast();
+      const c = cellCenterPx(state.player.x, state.player.y);
+      spawnBurst(c.x, c.y, "#b48ce8", 30, 3.4);
+      spawnFloater(c.x, c.y - 30, `Fog beast drained oil -${TUNING.beastDrain}!`, "#d9c2ff");
+      showBanner("The fog beast lunged — it drank your lamp oil!", 1900);
+      beast.x = beast.home.x; beast.y = beast.home.y; beast.px = beast.x; beast.py = beast.y;
+      updateHud(true);
+    }
+  }
+}
+function update(dtMs) {
+  if (state.frozen) return; // screenshot staging: hold the staged moment still
+  state.shake *= 0.86; if (state.shake < 0.05) state.shake = 0;
+  state.hurtFlash = Math.max(0, state.hurtFlash - dtMs / 480);
+  for (const beast of state.maze?.beasts ?? []) {
+    beast.px += (beast.x - beast.px) * Math.min(1, dtMs / 190);
+    beast.py += (beast.y - beast.py) * Math.min(1, dtMs / 190);
+  }
+  if (!state.playing) return;
+  state.time += dtMs / 1000;
+  state.oil = Math.max(0, state.oil - TUNING.oilPerSecond * dtMs / 1000 * (state.hurry && state.moving ? TUNING.hurryOil : 1));
+  if (state.oil < 24 && !state.lowOilWarned) { state.lowOilWarned = true; sfx.lowOil(); showBanner("Low oil — find an oil flask!", 2100); }
+  if (state.oil <= 0) { lampOut(); return; }
+  // Tide gate breathes open and shut.
+  if (state.maze.tideGate) {
+    state.tideTimer += dtMs;
+    if (state.tideTimer >= TUNING.tideGateMs) {
+      state.tideTimer = 0;
+      const gate = state.maze.tideGate;
+      if (!(gate.x === state.player.x && gate.y === state.player.y)) {
+        gate.open = !gate.open; sfx.tideGate();
+        const c = cellCenterPx(gate.x, gate.y);
+        spawnFloater(c.x, c.y - 24, gate.open ? "Tide gate open" : "Tide gate shut", "#bdf3ff");
+      }
+    }
+  }
+  moveBeasts(dtMs);
+  if (state.moveAnim) {
+    const a = state.moveAnim; a.t += dtMs;
+    const k = Math.min(1, a.t / a.dur), ease = 1 - Math.pow(1 - k, 3);
+    state.player.px = a.fromX + (a.toX - a.fromX) * ease;
+    state.player.py = a.fromY + (a.toY - a.fromY) * ease;
+    state.moving = true;
+    if (k >= 1) { state.moveAnim = null; state.moving = false; onArrive(); }
+  } else {
+    state.moving = false;
+    let dir = state.queue.shift();
+    if (!dir && state.held.size) dir = DIRS.find(d => state.held.has(d.name));
+    if (dir && !tryStep(dir)) state.queue = [];
+  }
+  hudTick += dtMs;
+  if (hudTick > 90) { hudTick = 0; updateHud(); }
+}
+function updateHud(force = false) {
+  $("timeVal").textContent = formatTime(state.time);
+  $("stepVal").textContent = state.steps;
+  $("scoreVal").textContent = state.score;
+  $("keyVal").textContent = state.hasKey ? "Yes!" : state.maze?.door.open ? "Door open" : "—";
+  $("oilPct").textContent = `${Math.ceil(state.oil)}%`;
+  $("oilFill").style.width = `${state.oil}%`;
+  $("oilFill").style.filter = state.oil < 24 ? "hue-rotate(-24deg) saturate(1.5)" : "";
+  const total = state.maze ? state.maze.w * state.maze.h : 1;
+  $("mapPct").textContent = `${Math.round(state.explored.size / total * 100)}% explored`;
+}
+function frame(now) {
+  const dt = Math.min(50, now - lastFrame); lastFrame = now;
+  update(dt);
+  drawScene(ctx, state, now);
+  drawMinimap(mapCtx, state);
+  requestAnimationFrame(frame);
+}
+// --- Input: keyboard walking, mouse pathfinding, buttons. ---
+const KEY_DIRS = { arrowup: "up", w: "up", arrowdown: "down", s: "down", arrowleft: "left", a: "left", arrowright: "right", d: "right" };
+addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if (KEY_DIRS[k]) { e.preventDefault(); ensureAudio(); state.held.add(KEY_DIRS[k]); state.queue = []; }
+  else if (k === "shift") state.hurry = true;
+  else if (k === " " || k === "e") { e.preventDefault(); ensureAudio(); echoPing(); }
+  else if (k === "r" && state.playing) { startLevel(state.levelIdx, true); showBanner("Restarted — fresh lamp, same maze."); }
+  else if (k === "m") $("muteBtn").textContent = toggleMute() ? "♪ Muted" : "♪ Sound";
+  else if (k === "enter" && !$("overlay").hidden) $("startBtn")?.click();
+});
+addEventListener("keyup", (e) => {
+  const k = e.key.toLowerCase();
+  if (KEY_DIRS[k]) state.held.delete(KEY_DIRS[k]);
+  if (k === "shift") state.hurry = false;
+});
+stage.addEventListener("click", (e) => {
+  ensureAudio();
+  if (!state.playing) return;
+  const rect = stage.getBoundingClientRect(), L = layout(state.maze);
+  const gx = Math.floor(((e.clientX - rect.left) * 880 / rect.width - L.ox) / L.cell);
+  const gy = Math.floor(((e.clientY - rect.top) * 660 / rect.height - L.oy) / L.cell);
+  if (gx < 0 || gy < 0 || gx >= state.maze.w || gy >= state.maze.h) return;
+  const path = pathForPlayer(state.maze, state.player, { x: gx, y: gy }, state);
+  if (path.length > 1) {
+    state.queue = path.slice(1).map((p, i) => {
+      const prev = path[i];
+      return DIRS.find(d => d.x === p.x - prev.x && d.y === p.y - prev.y);
+    });
+    const c = cellCenterPx(gx, gy);
+    spawnBurst(c.x, c.y, "#bdf3e8", 10, 1.8);
+  } else showBanner("No lane leads there (yet).", 1400);
+});
+$("startBtn").addEventListener("click", beginRun);
+$("pingBtn").addEventListener("click", () => { ensureAudio(); echoPing(); });
+$("restartBtn").addEventListener("click", () => { if (state.playing) { startLevel(state.levelIdx, true); showBanner("Restarted — fresh lamp, same maze."); } });
+$("muteBtn").addEventListener("click", () => { ensureAudio(); $("muteBtn").textContent = toggleMute() ? "♪ Muted" : "♪ Sound"; });
+
+// --- Screenshot staging (?shot=...): real game states, advanced along the real solution. ---
+function stageShot(kind) {
+  state.frozen = true;
+  $("overlay").hidden = true;
+  if (kind === "cover") { startLevel(1, false); advanceAlongSolution(0.46); state.score = 740; state.oil = 71; }
+  else if (kind === "play") { startLevel(0, false); advanceAlongSolution(0.3); state.score = 260; state.oil = 84; }
+  else if (kind === "deep") { startLevel(3, false); advanceAlongSolution(0.45); state.score = 1680; state.oil = 52; }
+  else if (kind === "win") {
+    startLevel(4, false); advanceAlongSolution(0.97); state.score = 2480;
+    state.totalTime = 412; state.totalSteps = 388; state.playing = true;
+    state.player.x = state.maze.exit.x; state.player.y = state.maze.exit.y;
+    state.player.px = state.player.x; state.player.py = state.player.y;
+    levelCleared();
+    return;
+  }
+  state.playing = true;
+  echoPingVisualOnly();
+  updateHud(true);
+}
+function advanceAlongSolution(fraction) {
+  const maze = state.maze;
+  const keyPath = pathForPlayer(maze, maze.start, maze.brassKey, { hasKey: false });
+  const doorPath = pathForPlayer(maze, maze.brassKey, maze.door, { hasKey: true });
+  const exitPath = pathForPlayer(maze, maze.door, maze.exit, { hasKey: true });
+  const route = [...keyPath, ...doorPath.slice(1), ...exitPath.slice(1)];
+  const at = Math.max(1, Math.min(route.length - 2, Math.floor(route.length * fraction)));
+  for (let i = 0; i <= at; i++) {
+    exploreAround(route[i].x, route[i].y, 3);
+    for (const f of maze.flasks) if (f.x === route[i].x && f.y === route[i].y) f.taken = true;
+  }
+  const pos = route[at];
+  state.player.x = pos.x; state.player.y = pos.y; state.player.px = pos.x; state.player.py = pos.y;
+  state.player.face = route[at + 1].x >= pos.x ? 1 : -1;
+  state.steps = at + Math.floor(at * 0.22); state.time = at * 1.35;
+  const passedKey = at >= keyPath.length - 1, passedDoor = at >= keyPath.length + doorPath.length - 2;
+  state.keyTaken = passedKey; state.hasKey = passedKey && !passedDoor;
+  if (passedDoor) maze.door.open = true;
+  maze.beasts.forEach((beast, i) => { // park beasts in view, mid-hunt behind the keeper
+    const near = route[Math.max(0, at - 7 - i * 6)];
+    beast.x = near.x; beast.y = near.y; beast.px = near.x; beast.py = near.y;
+    exploreAround(near.x, near.y, 2);
+  });
+}
+function echoPingVisualOnly() {
+  exploreAround(state.player.x, state.player.y, TUNING.pingRadius);
+  state.pingFx = { x: state.player.x, y: state.player.y, at: performance.now() - 260 };
+  const c = cellCenterPx(state.player.x, state.player.y);
+  spawnBurst(c.x, c.y, "#ffb84d", 14, 2.2);
+}
+
+startLevel(0, false);
+if (shotMode) stageShot(shotMode);
+requestAnimationFrame(frame);
+
+</script>
 </body>
 </html>
