@@ -4,7 +4,7 @@
 ![rank](https://make.fun/badge/best-maze-game-20261212-1200/chimu1234/makefun-maze-game/rank.svg)
 ![reward](https://make.fun/badge/best-maze-game-20261212-1200/chimu1234/makefun-maze-game/reward.svg)
 
-Bounty: https://make.fun/bounty/best-maze-game-20261212-1200 — "Make the best maze game"
+Bounty: [Make the best maze game](https://make.fun/bounty/best-maze-game-20261212-1200) on make.fun
 
 A complete, original maze game that plays offline in desktop Chrome from its own files.
 The harbor bell has gone quiet and the mist is eating the lanes: carry a lamp with limited
