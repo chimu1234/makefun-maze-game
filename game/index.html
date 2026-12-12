@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雾港灯塔 Fog Harbor Lighthouse — a maze in the mist</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="shell">
+  <section id="stageWrap">
+    <canvas id="stage" width="880" height="660"></canvas>
+    <div id="banner" hidden></div>
+    <div id="overlay">
+      <div class="card">
+        <p class="kicker">雾港 · FOG HARBOR</p>
+        <h1>雾港灯塔</h1>
+        <p class="sub">Fog Harbor Lighthouse</p>
+        <p class="story">The harbor bell has gone quiet and the mist is eating the lanes.
+        Carry your lamp through five fog-bound mazes, gather lamp oil, find the brass
+        key, ride the tide currents — and reach the lighthouse door before your light dies.</p>
+        <ul class="how">
+          <li><b>WASD / Arrows</b> walk &nbsp;·&nbsp; <b>Click</b> a lane to pathfind there</li>
+          <li><b>Space / E</b> echo ping — reveals the map, costs oil</li>
+          <li><b>Shift</b> hurry (burns oil faster) &nbsp;·&nbsp; <b>R</b> restart level &nbsp;·&nbsp; <b>M</b> mute</li>
+          <li>Beware the <b>fog beast 雾兽</b> — it drinks your light.</li>
+        </ul>
+        <button id="startBtn">点亮油灯 · Light the lamp</button>
+        <p class="tiny">Offline · keyboard + mouse · every run timed &amp; step-counted</p>
+      </div>
+    </div>
+  </section>
+  <aside id="hud">
+    <header>
+      <h2>雾港灯塔</h2>
+      <p>FOG HARBOR LIGHTHOUSE</p>
+    </header>
+    <div id="levelLine"><span id="levelName">Level 1 · 雾起码头</span><span id="levelDots"></span></div>
+    <div class="stats">
+      <div class="stat"><label>TIME 时间</label><strong id="timeVal">00:00.0</strong></div>
+      <div class="stat"><label>STEPS 步数</label><strong id="stepVal">0</strong></div>
+      <div class="stat"><label>★ SCORE 分数</label><strong id="scoreVal">0</strong></div>
+      <div class="stat"><label>KEY 钥匙</label><strong id="keyVal">—</strong></div>
+    </div>
+    <div id="oilBox">
+      <div class="oilHead"><span>LAMP OIL 灯油</span><span id="oilPct">100%</span></div>
+      <div id="oilBar"><div id="oilFill"></div><div id="oilGlow"></div></div>
+      <p id="oilHint">Light shrinks as oil burns. Find oil flasks 油瓶.</p>
+    </div>
+    <div id="mapBox">
+      <div class="mapHead"><span>MAP 地图</span><span id="mapPct">0% explored</span></div>
+      <canvas id="minimap" width="300" height="132"></canvas>
+      <p class="mapNote">Map fills as you explore · 走过才亮</p>
+    </div>
+    <div id="legend">
+      <span><i class="dot exitDot"></i>EXIT 灯塔门</span>
+      <span><i class="dot oilDot"></i>oil 油瓶</span>
+      <span><i class="dot keyDot"></i>key 钥匙</span>
+      <span><i class="dot beastDot"></i>雾兽</span>
+    </div>
+    <p id="objective">目标 Objective: reach the lit lighthouse door →</p>
+    <div class="btnRow">
+      <button id="pingBtn">◎ Echo ping 回声</button>
+      <button id="restartBtn">↺ Restart 重开</button>
+      <button id="muteBtn">♪ Sound</button>
+    </div>
+    <p class="controls">WASD walk · Click = pathfind · Space echo</p>
+  </aside>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
