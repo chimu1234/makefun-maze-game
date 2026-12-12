@@ -189,10 +189,21 @@ const sfx = {
     [262, 330, 392, 523].forEach(f => tone(f, 1.8, "triangle", 0.07, null, 1.05));
     noiseBurst(0.7, 0.035, 7000, 0.9);
   },
-  lose() { // the lamp sputters, hisses, and dies into the fog
-    for (let i = 0; i < 5; i++) noiseBurst(0.06, 0.07 - i * 0.011, 2800 - i * 420, i * 0.13);
-    tone(660, 0.5, "sine", 0.09, 220, 0.1); tone(440, 0.7, "triangle", 0.1, 147, 0.55);
-    tone(262, 1.1, "triangle", 0.11, 98, 1.0); noiseBurst(1.4, 0.05, 380, 0.8);
-    if (actx) bellTone(196, 0.07, 1.5);
+  lose() { // the lamp sputters out, a low boom rolls in, the fog bell tolls
+    if (actx && musicGain) { // duck the soundtrack so the death lands hard
+      musicGain.gain.setTargetAtTime(0.22, actx.currentTime, 0.15);
+      musicGain.gain.setTargetAtTime(0.85, actx.currentTime + 3.2, 0.8);
+    }
+    for (let i = 0; i < 5; i++) noiseBurst(0.07, 0.17 - i * 0.026, 2800 - i * 420, i * 0.13);
+    tone(660, 0.5, "sine", 0.22, 220, 0.1); tone(440, 0.7, "triangle", 0.26, 147, 0.5);
+    tone(262, 1.2, "triangle", 0.3, 98, 0.95); noiseBurst(1.5, 0.13, 380, 0.8);
+    tone(82, 1.7, "sine", 0.55, 34, 0.95);          // low boom under the fall
+    tone(55, 1.9, "sine", 0.42, 30, 1.05);
+    noiseBurst(0.5, 0.16, 240, 0.95);
+    // Tolling bell straight to master (bellTone's music lowpass buried it).
+    [[196, 0.34, 3.6], [396, 0.15, 2.4], [576, 0.07, 1.4]].forEach(([f, v, d]) =>
+      tone(f, d, "sine", v, null, 1.45));
+    [[147, 0.28, 3.2], [297, 0.12, 2.0]].forEach(([f, v, d]) =>
+      tone(f, d, "sine", v, null, 2.35));
   },
 };
