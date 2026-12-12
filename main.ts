@@ -1,4 +1,4 @@
-// main.ts — Fog Harbor Lighthouse 雾港灯塔, entry program for make.fun's best-maze-game bounty.
+// main.ts — Fog Harbor Lighthouse, entry program for make.fun's best-maze-game bounty.
 // Node 22, standard library only. Copies game/ and screenshots/ from beside this file to
 // /output (MAKEFUN_OUTPUT_DIR stands in outside the grader) and writes /output/dossier.json
 // with buildDossier from vendor/makefun-game.ts (the kit's copy, unchanged). Writes only to
