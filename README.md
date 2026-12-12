@@ -46,4 +46,9 @@ Double-click `game/index.html` (single self-contained file, works from `file://`
 - `screenshots/` — 4 real renders of the game (cover first).
 
 All art is canvas-drawn and all sound is procedural — no external assets, no downloads.
+The soundtrack is a layered WebAudio harbor ambience (slow pads, music-box arpeggio,
+fog and water noise, a distant lighthouse bell) with full SFX for footsteps, pickups,
+the copper door, echo pings, currents and the fog beast. In the last 10% of lamp oil
+the flame gutters, a heartbeat vignette closes in, the oil gauge flashes, and heartbeat
+plus ticking accelerate until you refill — or the lamp dies.
 MIT licensed (see `LICENSE`).
