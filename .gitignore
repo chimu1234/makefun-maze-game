@@ -1,0 +1,7 @@
+transcripts-*.tar.gz
+muse-usage.jsonl
+prompt-body.txt
+bundle*.json
+bundle*.err
+check*.json
+check*.err
