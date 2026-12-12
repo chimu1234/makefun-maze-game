@@ -57,6 +57,10 @@ body{background:#071824 radial-gradient(1100px 700px at 30% 0%,#123a4d 0%,#07182
 #oilFill{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#ff8a3d,#ffb84d,#ffe29a);
   transition:width .25s ease}
 #oilGlow{position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.35),transparent 55%)}
+#oilBox.critical{border-color:rgba(255,110,80,.85);animation:oilAlarm .62s ease-in-out infinite alternate}
+#oilBox.critical .oilHead{color:#ff9a7a}
+#oilBox.critical #oilFill{background:linear-gradient(90deg,#ff3b30,#ff7a45,#ffd166)}
+@keyframes oilAlarm{from{box-shadow:0 0 0 rgba(255,80,60,0);background:rgba(255,70,50,.05)}to{box-shadow:0 0 26px rgba(255,80,60,.55);background:rgba(255,70,50,.16)}}
 #oilHint,.mapNote{font-size:12px;color:#a9cabe;white-space:nowrap}
 #minimap{display:block;width:272px;height:120px;margin:7px auto 5px;border-radius:10px;background:#061a26;
   box-shadow:inset 0 0 0 1px rgba(160,220,205,.22)}
@@ -350,9 +354,84 @@ function noiseBurst(dur, vol, filterFreq, delay = 0) {
   const g = actx.createGain(); g.gain.value = vol;
   src.connect(filter); filter.connect(g); g.connect(master); src.start(t);
 }
-// Slow harbor wash: filtered noise swelling like waves against the pier, plus a distant bell.
+// ===== Background music: procedural harbor ambience, no audio files =====
+// Layered slow pads (Dm - Bb - F - A), a sparse music-box arpeggio, fog/water
+// noise swells, and a distant lighthouse bell every other chord. As the lamp
+// dies (musicUrgency 0..1) the arpeggio densifies and a low pulse joins in.
+let musicGain = null, musicFilter = null, musicUrgency = 0, chordIdx = 0, arpStep = 0;
+const CHORDS = [
+  { root: 146.83, notes: [146.83, 220.0, 293.66, 349.23] },   // Dm
+  { root: 116.54, notes: [116.54, 174.61, 233.08, 293.66] },  // Bb
+  { root: 174.61, notes: [174.61, 261.63, 349.23, 440.0] },   // F
+  { root: 110.0,  notes: [110.0, 164.81, 220.0, 277.18] },    // A
+];
+const ARP_SCALE = [587.33, 698.46, 783.99, 880.0, 1046.5, 880.0, 783.99, 698.46]; // D F G A C
+const ARP_PATTERN = [0, -1, 2, -1, 4, -1, 3, 2, 0, -1, 5, -1, 4, 3, 2, -1];
+function setMusicUrgency(u) {
+  musicUrgency = Math.max(0, Math.min(1, u));
+  if (musicFilter) musicFilter.frequency.setTargetAtTime(750 + musicUrgency * 1400, actx.currentTime, 0.4);
+  if (musicGain) musicGain.gain.setTargetAtTime(0.85 + musicUrgency * 0.45, actx.currentTime, 0.4);
+}
+function padTone(freq, dur, vol, delay = 0) {
+  if (!actx) return;
+  const t = actx.currentTime + delay;
+  for (const detune of [-4, 3]) { // two detuned voices = a breathing pad
+    const osc = actx.createOscillator(), g = actx.createGain();
+    osc.type = "triangle"; osc.frequency.value = freq; osc.detune.value = detune;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + dur * 0.34);
+    g.gain.setValueAtTime(vol, t + dur * 0.62);
+    g.gain.linearRampToValueAtTime(0, t + dur);
+    osc.connect(g); g.connect(musicFilter); osc.start(t); osc.stop(t + dur + 0.1);
+  }
+}
+function bellTone(freq, vol, delay = 0) { // lighthouse bell: fundamental + inharmonic partials
+  if (!actx) return;
+  const t = actx.currentTime + delay;
+  for (const [mult, gain, dur] of [[1, 1, 3.4], [2.02, 0.45, 2.2], [2.94, 0.22, 1.3], [4.2, 0.1, 0.7]]) {
+    const osc = actx.createOscillator(), g = actx.createGain();
+    osc.type = "sine"; osc.frequency.value = freq * mult;
+    g.gain.setValueAtTime(vol * gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(musicFilter); osc.start(t); osc.stop(t + dur + 0.1);
+  }
+}
+function pluckTone(freq, vol, delay = 0) { // music-box arpeggio note with a soft echo
+  if (!actx) return;
+  for (const [d, v] of [[delay, vol], [delay + 0.31, vol * 0.32]]) {
+    const t = actx.currentTime + d, osc = actx.createOscillator(), g = actx.createGain();
+    osc.type = "sine"; osc.frequency.value = freq;
+    g.gain.setValueAtTime(v, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
+    osc.connect(g); g.connect(musicFilter); osc.start(t); osc.stop(t + 1.3);
+  }
+}
+function scheduleChord() {
+  if (!actx) return;
+  const chord = CHORDS[chordIdx % CHORDS.length];
+  padTone(chord.root / 2, 5.6, 0.055);                       // deep root
+  chord.notes.forEach((f, i) => padTone(f, 5.6, 0.026 - i * 0.003, i * 0.22));
+  if (chordIdx % 2 === 0) bellTone(293.66, 0.045, 1.1);     // lighthouse bell
+  if (musicUrgency > 0.05) {                                 // dying-lamp pulse
+    const beats = 4 + Math.round(musicUrgency * 4);
+    for (let i = 0; i < beats; i++)
+      tone(73.42, 0.16, "sine", 0.05 + musicUrgency * 0.07, 55, i * (4.8 / beats));
+  }
+  chordIdx++;
+}
+function scheduleArp() {
+  if (!actx) return;
+  const idx = ARP_PATTERN[arpStep % ARP_PATTERN.length];
+  const sparse = musicUrgency < 0.05 && arpStep % 2 === 1;   // calm: half the notes
+  if (idx >= 0 && !sparse) pluckTone(ARP_SCALE[idx], 0.028 + musicUrgency * 0.02);
+  arpStep++;
+}
 function startAmbient() {
   if (!actx || ambientStarted) return; ambientStarted = true;
+  musicFilter = actx.createBiquadFilter(); musicFilter.type = "lowpass"; musicFilter.frequency.value = 750;
+  musicGain = actx.createGain(); musicGain.gain.value = 0.85;
+  musicFilter.connect(musicGain); musicGain.connect(master);
+  // Harbor water: brown noise swelling like waves against the pier.
   const len = actx.sampleRate * 4, buf = actx.createBuffer(1, len, actx.sampleRate), data = buf.getChannelData(0);
   let last = 0;
   for (let i = 0; i < len; i++) { const white = Math.random() * 2 - 1; last = (last + 0.02 * white) / 1.02; data[i] = last * 3.2; }
@@ -363,20 +442,68 @@ function startAmbient() {
   lfo.frequency.value = 0.09; lfoGain.gain.value = 0.028;
   lfo.connect(lfoGain); lfoGain.connect(g.gain);
   src.connect(filter); filter.connect(g); g.connect(master); src.start(); lfo.start();
+  // Fog hiss: faint high noise drifting in and out.
+  const fog = actx.createBufferSource(); fog.buffer = buf; fog.loop = true; fog.playbackRate.value = 1.7;
+  const fogFilter = actx.createBiquadFilter(); fogFilter.type = "bandpass"; fogFilter.frequency.value = 2400; fogFilter.Q.value = 0.6;
+  const fogGain = actx.createGain(); fogGain.gain.value = 0.006;
+  const fogLfo = actx.createOscillator(), fogLfoGain = actx.createGain();
+  fogLfo.frequency.value = 0.05; fogLfoGain.gain.value = 0.005;
+  fogLfo.connect(fogLfoGain); fogLfoGain.connect(fogGain.gain);
+  fog.connect(fogFilter); fogFilter.connect(fogGain); fogGain.connect(master); fog.start(); fogLfo.start();
+  scheduleChord(); setInterval(scheduleChord, 4800);
+  setInterval(scheduleArp, 300);
 }
+let stepAlt = false;
 const sfx = {
-  step() { noiseBurst(0.07, 0.05, 900); },
-  bump() { tone(92, 0.12, "triangle", 0.16, 60); noiseBurst(0.06, 0.06, 500); },
-  flask() { tone(660, 0.16, "sine", 0.16); tone(990, 0.24, "sine", 0.14, null, 0.07); noiseBurst(0.18, 0.04, 2400); },
-  key() { tone(1175, 0.14, "triangle", 0.16); tone(1568, 0.3, "triangle", 0.15, null, 0.09); },
-  door() { tone(196, 0.4, "sawtooth", 0.05, 147); noiseBurst(0.35, 0.07, 700); tone(523, 0.3, "sine", 0.12, null, 0.22); },
-  ping() { tone(880, 0.7, "sine", 0.13, 1760); tone(1320, 0.9, "sine", 0.06, 1980, 0.05); },
-  current() { noiseBurst(0.3, 0.1, 1400); tone(392, 0.28, "sine", 0.08, 587); },
-  beast() { tone(220, 0.5, "sawtooth", 0.1, 110); tone(233, 0.5, "sawtooth", 0.08, 116, 0.03); noiseBurst(0.4, 0.08, 600); },
-  tideGate() { tone(147, 0.5, "triangle", 0.1, 98); noiseBurst(0.45, 0.06, 500); },
+  step() { stepAlt = !stepAlt; noiseBurst(0.07, 0.045, stepAlt ? 820 : 980); tone(stepAlt ? 118 : 104, 0.05, "sine", 0.03, 72); },
+  bump() { tone(92, 0.13, "triangle", 0.17, 56); noiseBurst(0.07, 0.07, 460); tone(64, 0.1, "sine", 0.1, 48, 0.01); },
+  flask() { // glug-glug refill, then a warm chime
+    tone(320, 0.13, "sine", 0.12, 190); tone(380, 0.13, "sine", 0.12, 230, 0.14); tone(460, 0.16, "sine", 0.12, 300, 0.28);
+    tone(660, 0.2, "sine", 0.13, null, 0.42); tone(990, 0.34, "sine", 0.12, null, 0.5); noiseBurst(0.2, 0.035, 2400, 0.4);
+  },
+  key() { [1175, 1568, 2093].forEach((f, i) => tone(f, 0.32, "triangle", 0.13, null, i * 0.08)); noiseBurst(0.08, 0.05, 5200, 0.02); },
+  door() { // key turns, bolt clunks, copper door creaks open
+    noiseBurst(0.05, 0.09, 4200); tone(880, 0.08, "square", 0.04, 660, 0.05);
+    tone(140, 0.16, "triangle", 0.18, 82, 0.14); noiseBurst(0.12, 0.09, 600, 0.14);
+    tone(196, 0.55, "sawtooth", 0.045, 131, 0.3); tone(392, 0.5, "sawtooth", 0.02, 262, 0.34);
+    noiseBurst(0.5, 0.05, 800, 0.3); tone(523, 0.4, "sine", 0.11, null, 0.72); tone(784, 0.45, "sine", 0.09, null, 0.82);
+  },
+  ping() { // sonar: bright strike, then two fading echoes off the fog
+    tone(1047, 0.8, "sine", 0.13, 1568); tone(1568, 0.9, "sine", 0.05, 2093, 0.04);
+    tone(1047, 0.6, "sine", 0.05, 1319, 0.34); tone(1047, 0.5, "sine", 0.025, 1175, 0.68);
+  },
+  current() { noiseBurst(0.38, 0.11, 1500); noiseBurst(0.3, 0.06, 2600, 0.08); tone(392, 0.32, "sine", 0.08, 659); },
+  beast() { // full lunge growl
+    tone(196, 0.6, "sawtooth", 0.12, 82); tone(208, 0.6, "sawtooth", 0.1, 87, 0.03);
+    tone(98, 0.65, "sine", 0.16, 55); noiseBurst(0.5, 0.09, 550);
+  },
+  beastNear(vol = 0.05) { // distant warning growl as it closes in
+    tone(147, 0.7, "sawtooth", vol, 98); tone(155, 0.7, "sawtooth", vol * 0.8, 104, 0.04);
+    noiseBurst(0.55, vol * 0.7, 420);
+  },
+  tideGate() { tone(147, 0.5, "triangle", 0.1, 98); noiseBurst(0.45, 0.06, 500); tone(220, 0.4, "sine", 0.05, 165, 0.12); },
   lowOil() { tone(740, 0.18, "square", 0.045); tone(740, 0.18, "square", 0.045, null, 0.22); },
-  win() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.55, "triangle", 0.16, null, i * 0.13)); },
-  lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.6, "triangle", 0.14, null, i * 0.18)); },
+  heartbeat(intensity = 0.5, tickDelay = 0.45) { // lub-dub + a ticking clock between beats
+    const v = 0.1 + intensity * 0.16;
+    tone(58, 0.14, "sine", v, 40); tone(52, 0.12, "sine", v * 0.75, 38, 0.16);
+    noiseBurst(0.03, 0.03 + intensity * 0.05, 3400, tickDelay);
+  },
+  win() { // level clear: warm chime climb
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.6, "triangle", 0.15, null, i * 0.12));
+    tone(1319, 0.9, "sine", 0.11, null, 0.5); noiseBurst(0.4, 0.03, 6000, 0.45);
+  },
+  fanfare() { // final victory: lighthouse bell + full chime fanfare
+    if (actx) { bellTone(293.66, 0.16); bellTone(293.66, 0.13, 0.85); bellTone(440, 0.11, 1.7); }
+    [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.85, "triangle", 0.15, null, 0.15 + i * 0.14));
+    [262, 330, 392, 523].forEach(f => tone(f, 1.8, "triangle", 0.07, null, 1.05));
+    noiseBurst(0.7, 0.035, 7000, 0.9);
+  },
+  lose() { // the lamp sputters, hisses, and dies into the fog
+    for (let i = 0; i < 5; i++) noiseBurst(0.06, 0.07 - i * 0.011, 2800 - i * 420, i * 0.13);
+    tone(660, 0.5, "sine", 0.09, 220, 0.1); tone(440, 0.7, "triangle", 0.1, 147, 0.55);
+    tone(262, 1.1, "triangle", 0.11, 98, 1.0); noiseBurst(1.4, 0.05, 380, 0.8);
+    if (actx) bellTone(196, 0.07, 1.5);
+  },
 };
 
 // ===== game/src/render.js (inlined for file:// play) =====
@@ -709,7 +836,12 @@ function drawFogAndLight(ctx, state, L, t) {
   // Real fog of war: the lamp lights only a small circle that shrinks as oil burns.
   // Explored lanes outside the light stay as dim memory; unexplored maze is near-black,
   // so the route can never be read at a glance.
-  const lightCells = 1.65 + (state.oil / 100) * 2.55; // ~4.2 cells full, ~1.7 cells dying
+  // Last 10% of oil: the flame gutters — light radius flickers and pulses.
+  const urgency = state.playing && state.oil <= 10 ? (10 - Math.max(0, state.oil)) / 10 : 0;
+  const gutter = urgency > 0
+    ? 1 - urgency * (0.16 + 0.13 * Math.sin(t * 17) + 0.09 * Math.sin(t * 29 + 1.7) + 0.07 * Math.sin(t * 47))
+    : 1;
+  const lightCells = (1.65 + (state.oil / 100) * 2.55) * gutter; // ~4.2 cells full, ~1.7 cells dying
   const lightR = c * lightCells;
   for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
     const d = Math.hypot(cx(L, x) - px, cy(L, y) - py);
@@ -742,6 +874,13 @@ function drawFogAndLight(ctx, state, L, t) {
   halo.addColorStop(0, "rgba(255,210,120,0.13)"); halo.addColorStop(0.62, "rgba(255,190,90,0.02)"); halo.addColorStop(1, "rgba(1,6,12,0.5)");
   ctx.fillStyle = halo; ctx.fillRect(0, 0, 880, 660);
   if (state.hurtFlash > 0) { ctx.fillStyle = `rgba(150,90,220,${state.hurtFlash * 0.22})`; ctx.fillRect(0, 0, 880, 660); }
+  if (urgency > 0) { // heartbeat vignette closing in from the edges
+    const beat = Math.pow(Math.max(0, Math.sin(t * (5 + urgency * 5))), 3);
+    const vg = ctx.createRadialGradient(px, py, lightR * 0.8, px, py, 620);
+    vg.addColorStop(0, "rgba(60,8,8,0)");
+    vg.addColorStop(1, `rgba(70,10,10,${0.15 + urgency * 0.27 + beat * 0.15})`);
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, 880, 660);
+  }
 }
 
 function drawPingRing(ctx, state, L, t) {
@@ -785,7 +924,12 @@ function drawSceneTitle(ctx, state, t) {
   ctx.font = "600 14px sans-serif"; ctx.fillStyle = "rgba(191,227,216,0.95)";
   ctx.fillText(`${state.level.en} · reach the lighthouse door before the oil dies`, 22, 60);
   ctx.shadowBlur = 0;
-  if (state.oil < 24 && state.playing && Math.sin(t * 6) > 0) {
+  if (state.oil <= 10 && state.playing) {
+    const pulse = 0.72 + 0.28 * Math.sin(t * 11);
+    ctx.textAlign = "right"; ctx.font = `900 ${Math.round(23 + pulse * 5)}px sans-serif`;
+    ctx.fillStyle = `rgba(255,${Math.round(90 + pulse * 60)},70,${0.75 + pulse * 0.25})`;
+    ctx.fillText("⚠ LAMP DYING", 858, 42);
+  } else if (state.oil < 24 && state.playing && Math.sin(t * 6) > 0) {
     ctx.textAlign = "right"; ctx.font = "900 21px sans-serif"; ctx.fillStyle = "#ff9a7a";
     ctx.fillText("LOW OIL", 858, 40);
   }
@@ -844,7 +988,7 @@ const state = {
   hasKey: false, keyTaken: false, playing: false, moving: false,
   queue: [], moveAnim: null, held: new Set(), hurry: false,
   pingFx: null, lastPing: 0, shake: 0, hurtFlash: 0, beastTimer: 0, tideTimer: 0,
-  totalTime: 0, totalSteps: 0, lowOilWarned: false, finished: false,
+  totalTime: 0, totalSteps: 0, lowOilWarned: false, finished: false, heartTimer: 0, beastWarnAt: 0,
 };
 let bannerTimer = null, lastFrame = performance.now(), hudTick = 0;
 
@@ -875,6 +1019,7 @@ function startLevel(idx, keepScore = true) {
   if (!keepScore) { state.score = 0; state.totalTime = 0; state.totalSteps = 0; }
   state.hasKey = false; state.keyTaken = false; state.queue = []; state.moveAnim = null;
   state.beastTimer = 0; state.tideTimer = 0; state.lowOilWarned = false; state.finished = false;
+  state.heartTimer = 0; state.beastWarnAt = 0; setMusicUrgency(0);
   $("levelName").textContent = `Level ${idx + 1} · ${state.level.name}`;
   $("levelDots").textContent = LEVELS.map((_, i) => i < idx ? "●" : i === idx ? "◉" : "○").join("");
   $("objective").textContent = idx === 0
@@ -953,7 +1098,8 @@ function onArrive() {
   updateHud(true);
 }
 function levelCleared() {
-  state.playing = false; state.finished = true; sfx.win();
+  state.playing = false; state.finished = true;
+  if (state.levelIdx >= LEVELS.length - 1) sfx.fanfare(); else sfx.win();
   const timeBonus = Math.max(0, Math.round(520 - state.time * 3));
   const stepBonus = Math.max(0, Math.round((state.level.par * 1.8 - state.steps) * 2));
   const oilBonus = Math.round(state.oil * 2);
@@ -1032,6 +1178,11 @@ function moveBeasts(dt) {
       if (options.length) next = options[Math.floor(Math.random() * options.length)];
     }
     if (next) { beast.x = next.x; beast.y = next.y; }
+    const beastDist = Math.abs(beast.x - state.player.x) + Math.abs(beast.y - state.player.y);
+    if (state.playing && beastDist >= 2 && beastDist <= 5 && performance.now() - state.beastWarnAt > 2600) {
+      state.beastWarnAt = performance.now();
+      sfx.beastNear(0.028 + (5 - beastDist) * 0.014);
+    }
     if (beast.x === state.player.x && beast.y === state.player.y && state.playing) {
       state.oil = Math.max(0, state.oil - TUNING.beastDrain);
       state.hurtFlash = 1; state.shake = 9; sfx.beast();
@@ -1056,7 +1207,17 @@ function update(dtMs) {
   state.time += dtMs / 1000;
   state.oil = Math.max(0, state.oil - TUNING.oilPerSecond * dtMs / 1000 * (state.hurry && state.moving ? TUNING.hurryOil : 1));
   if (state.oil < 24 && !state.lowOilWarned) { state.lowOilWarned = true; sfx.lowOil(); showBanner("Low oil — find an oil flask!", 2100); }
-  if (state.oil <= 0) { lampOut(); return; }
+  if (state.oil <= 0) { setMusicUrgency(0); lampOut(); return; }
+  if (state.oil <= 10) { // last 10%: heartbeat + ticking, accelerating as oil falls
+    const urgency = (10 - state.oil) / 10;
+    setMusicUrgency(urgency);
+    state.heartTimer += dtMs;
+    const beatMs = 920 - urgency * 500; // 920ms -> 420ms
+    if (state.heartTimer >= beatMs) {
+      state.heartTimer = 0;
+      sfx.heartbeat(urgency, beatMs / 2000);
+    }
+  } else if (musicUrgency > 0) setMusicUrgency(0);
   // Tide gate breathes open and shut.
   if (state.maze.tideGate) {
     state.tideTimer += dtMs;
@@ -1095,6 +1256,10 @@ function updateHud(force = false) {
   $("oilPct").textContent = `${Math.ceil(state.oil)}%`;
   $("oilFill").style.width = `${state.oil}%`;
   $("oilFill").style.filter = state.oil < 24 ? "hue-rotate(-24deg) saturate(1.5)" : "";
+  $("oilBox").classList.toggle("critical", state.playing && state.oil <= 10);
+  $("oilHint").textContent = state.oil <= 10
+    ? "⚠ The lamp is dying — find oil NOW!"
+    : "Light shrinks as oil burns. Find oil flasks to refill.";
   const total = state.maze ? state.maze.w * state.maze.h : 1;
   $("mapPct").textContent = `${Math.round(state.explored.size / total * 100)}% explored`;
 }
