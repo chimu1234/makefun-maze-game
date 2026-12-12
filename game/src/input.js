@@ -1,0 +1,40 @@
+"use strict";
+// input.js — keyboard walking, mouse pathfinding, buttons. Loaded last (needs main.js).
+// --- Input: keyboard walking, mouse pathfinding, buttons. ---
+const KEY_DIRS = { arrowup: "up", w: "up", arrowdown: "down", s: "down", arrowleft: "left", a: "left", arrowright: "right", d: "right" };
+addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if (KEY_DIRS[k]) { e.preventDefault(); ensureAudio(); state.held.add(KEY_DIRS[k]); state.queue = []; }
+  else if (k === "shift") state.hurry = true;
+  else if (k === " " || k === "e") { e.preventDefault(); ensureAudio(); echoPing(); }
+  else if (k === "r" && state.playing) { startLevel(state.levelIdx, true); showBanner("Restarted — fresh lamp, same maze."); }
+  else if (k === "m") $("muteBtn").textContent = toggleMute() ? "♪ Muted" : "♪ Sound";
+  else if (k === "enter" && !$("overlay").hidden) $("startBtn")?.click();
+});
+addEventListener("keyup", (e) => {
+  const k = e.key.toLowerCase();
+  if (KEY_DIRS[k]) state.held.delete(KEY_DIRS[k]);
+  if (k === "shift") state.hurry = false;
+});
+stage.addEventListener("click", (e) => {
+  ensureAudio();
+  if (!state.playing) return;
+  const rect = stage.getBoundingClientRect(), L = layout(state.maze);
+  const gx = Math.floor(((e.clientX - rect.left) * 880 / rect.width - L.ox) / L.cell);
+  const gy = Math.floor(((e.clientY - rect.top) * 660 / rect.height - L.oy) / L.cell);
+  if (gx < 0 || gy < 0 || gx >= state.maze.w || gy >= state.maze.h) return;
+  if (!state.explored.has(`${gx},${gy}`)) { showBanner("Too dark there — explore it or echo-ping first.", 1600); return; }
+  const path = pathForPlayer(state.maze, state.player, { x: gx, y: gy }, state);
+  if (path.length > 1) {
+    state.queue = path.slice(1).map((p, i) => {
+      const prev = path[i];
+      return DIRS.find(d => d.x === p.x - prev.x && d.y === p.y - prev.y);
+    });
+    const c = cellCenterPx(gx, gy);
+    spawnBurst(c.x, c.y, "#bdf3e8", 10, 1.8); spawnRing(c.x, c.y, "#bdf3e8", 52);
+  } else showBanner("No lane leads there (yet).", 1400);
+});
+$("startBtn").addEventListener("click", beginRun);
+$("pingBtn").addEventListener("click", () => { ensureAudio(); echoPing(); });
+$("restartBtn").addEventListener("click", () => { if (state.playing) { startLevel(state.levelIdx, true); showBanner("Restarted — fresh lamp, same maze."); } });
+$("muteBtn").addEventListener("click", () => { ensureAudio(); $("muteBtn").textContent = toggleMute() ? "♪ Muted" : "♪ Sound"; });

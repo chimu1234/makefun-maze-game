@@ -1,0 +1,426 @@
+"use strict";
+// main.js — game state, rules, HUD and screenshot staging. Input lives in input.js.
+// Fog Harbor Lighthouse: carry a shrinking lamp through eight seeded fog mazes to the lit door.
+// v5: relics, shortcut gate that opens as the map fills, per-level modifiers, New Game+.
+
+const $ = (id) => document.getElementById(id);
+const stage = $("stage"), ctx = stage.getContext("2d");
+const mapCtx = $("minimap").getContext("2d");
+const params = new URLSearchParams(location.search);
+const shotMode = params.get("shot"); // screenshot staging: cover | play | critical | win
+
+const state = {
+  levelIdx: 0, level: LEVELS[0], maze: null,
+  player: { x: 1, y: 1, px: 1, py: 1, face: 1 },
+  explored: new Set(), oil: 100, time: 0, steps: 0, score: 0,
+  hasKey: false, keyTaken: false, playing: false, moving: false,
+  queue: [], moveAnim: null, held: new Set(), hurry: false,
+  pingFx: null, lastPing: 0, shake: 0, hurtFlash: 0, beastTimer: 0, tideTimer: 0,
+  totalTime: 0, totalSteps: 0, lowOilWarned: false, finished: false, heartTimer: 0, beastWarnAt: 0,
+  relicsGot: 0, floorTotal: 1, fade: 0, landSquash: 0, hitStop: 0, ngPlus: 0,
+};
+let bannerTimer = null, lastFrame = performance.now(), hudTick = 0;
+
+function showBanner(text, ms = 2400) {
+  const b = $("banner"); b.textContent = text; b.hidden = false;
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => { b.hidden = true; }, ms);
+}
+function cellCenterPx(x, y) {
+  const L = layout(state.maze);
+  return { x: L.ox + (x + 0.5) * L.cell, y: L.oy + (y + 0.5) * L.cell };
+}
+function exploreAround(cx, cy, radius) {
+  let fresh = 0;
+  for (let y = cy - radius; y <= cy + radius; y++) for (let x = cx - radius; x <= cx + radius; x++) {
+    if (x < 0 || y < 0 || x >= state.maze.w || y >= state.maze.h) continue;
+    if (Math.hypot(x - cx, y - cy) > radius + 0.4) continue;
+    const k = `${x},${y}`;
+    if (!state.explored.has(k)) { state.explored.add(k); fresh++; }
+  }
+  return fresh;
+}
+function startLevel(idx, keepScore = true) {
+  state.levelIdx = idx; state.level = LEVELS[idx];
+  state.maze = generateMaze(state.level);
+  state.player = { x: state.maze.start.x, y: state.maze.start.y, px: state.maze.start.x, py: state.maze.start.y, face: 1 };
+  state.explored = new Set(); exploreAround(state.player.x, state.player.y, 2);
+  state.oil = state.level.oil; state.time = 0; state.steps = 0;
+  if (!keepScore) { state.score = 0; state.totalTime = 0; state.totalSteps = 0; }
+  state.hasKey = false; state.keyTaken = false; state.queue = []; state.moveAnim = null;
+  state.beastTimer = 0; state.tideTimer = 0; state.lowOilWarned = false; state.finished = false;
+  state.heartTimer = 0; state.beastWarnAt = 0; setMusicUrgency(0);
+  state.relicsGot = 0; state.fade = 1; state.landSquash = 0; state.hitStop = 0;
+  state.floorTotal = state.maze.grid.flat().filter(v => v === FLOOR).length;
+  if (state.ngPlus > 0) state.oil = Math.max(46, state.oil - state.ngPlus * 9); // NG+: thinner oil
+  $("levelName").textContent = `Level ${idx + 1} · ${state.level.name}`;
+  $("levelDots").textContent = LEVELS.map((_, i) => i < idx ? "●" : i === idx ? "◉" : "○").join("");
+  $("objective").textContent =
+    `Objective: brass key → copper door → EXIT · ${state.level.modifier}`;
+  updateHud(true);
+}
+function beginRun() {
+  ensureAudio();
+  $("overlay").hidden = true;
+  state.playing = true;
+  state.ngPlus = 0;
+  startLevel(0, false);
+  showBanner(`Level 1 · ${state.level.name} — ${state.level.modifier}`, 3000);
+}
+function exploredFloorPct() {
+  let seen = 0;
+  for (const k of state.explored) {
+    const [x, y] = k.split(",").map(Number);
+    if (state.maze.grid[y]?.[x] === FLOOR) seen++;
+  }
+  return seen / Math.max(1, state.floorTotal);
+}
+function checkShortcut() {
+  const gate = state.maze.shortcut;
+  if (!gate || gate.open) return;
+  if (exploredFloorPct() >= TUNING.shortcutAt) {
+    gate.open = true; sfx.shortcut(); state.shake = Math.max(state.shake, 4);
+    exploreAround(gate.x, gate.y, 2);
+    const c = cellCenterPx(gate.x, gate.y);
+    spawnBurst(c.x, c.y, "#ffd76e", 30, 3.2); spawnRing(c.x, c.y, "#ffd76e", 92);
+    spawnFloater(c.x, c.y - 28, "SHORTCUT OPEN!", "#ffe9b0");
+    showBanner("The shortcut gate grinds open — the map rewarded your exploring!", 2800);
+  }
+}
+function tryStep(dir) {
+  if (!state.playing || state.moveAnim) return false;
+  const nx = state.player.x + dir.x, ny = state.player.y + dir.y;
+  const door = state.maze.door;
+  if (door.x === nx && door.y === ny && !door.open) {
+    if (state.hasKey) {
+      door.open = true; door.openAt = performance.now(); state.hasKey = false; sfx.door(); state.shake = 5;
+      const c = cellCenterPx(nx, ny);
+      spawnBurst(c.x, c.y, "#ffd98f", 26, 3); spawnFloater(c.x, c.y - 26, "Door open!");
+      showBanner("The copper door is open — the way to the lighthouse is clear!");
+    } else {
+      sfx.bump(); state.shake = 4;
+      showBanner("Locked — find the brass key first!", 1800);
+      return false;
+    }
+  }
+  if (!isOpen(state.maze, nx, ny, state)) { sfx.bump(); state.shake = Math.max(state.shake, 2.6); return false; }
+  const dur = state.hurry ? TUNING.hurryMs : TUNING.walkMs;
+  state.moveAnim = { fromX: state.player.x, fromY: state.player.y, toX: nx, toY: ny, t: 0, dur };
+  state.player.x = nx; state.player.y = ny;
+  if (dir.x) state.player.face = dir.x;
+  state.steps++; state.totalSteps++;
+  state.oil = Math.max(0, state.oil - TUNING.oilPerStep * (state.hurry ? TUNING.hurryOil : 1));
+  sfx.step();
+  return true;
+}
+function onArrive() {
+  const { x, y } = state.player, maze = state.maze;
+  state.landSquash = 1; // landing squash, decays in update()
+  exploreAround(x, y, 2);
+  checkShortcut();
+  for (const r of maze.relics || []) {
+    if (!r.taken && r.x === x && r.y === y) {
+      r.taken = true; state.relicsGot++;
+      state.oil = Math.min(100, state.oil + TUNING.relicOil);
+      state.score += TUNING.scoreRelic; sfx.relic();
+      const c = cellCenterPx(x, y);
+      spawnBurst(c.x, c.y, "#ffd76e", 34, 3.4); spawnRing(c.x, c.y, "#ffd76e", 78);
+      spawnFloater(c.x, c.y - 28, `RELIC +${TUNING.scoreRelic}`, "#ffe9b0");
+      showBanner(`Harbor relic claimed (${state.relicsGot}/${maze.relics.length}) — +${TUNING.scoreRelic} score!`, 2100);
+    }
+  }
+  for (const f of maze.flasks) {
+    if (!f.taken && f.x === x && f.y === y) {
+      f.taken = true; state.oil = Math.min(100, state.oil + TUNING.flaskOil);
+      state.score += TUNING.scoreFlask; sfx.flask();
+      const c = cellCenterPx(x, y);
+      spawnBurst(c.x, c.y, "#ffb84d", 22, 2.8); spawnRing(c.x, c.y, "#ffb84d", 56);
+      spawnFloater(c.x, c.y - 24, `OIL +${TUNING.flaskOil}`);
+      showBanner("Oil flask — lamp refilled!", 1500);
+    }
+  }
+  if (maze.brassKey && !state.keyTaken && maze.brassKey.x === x && maze.brassKey.y === y) {
+    state.keyTaken = true; state.hasKey = true; state.score += TUNING.scoreKey; sfx.key();
+    const c = cellCenterPx(x, y);
+    spawnBurst(c.x, c.y, "#ffe98a", 30, 3.2); spawnFloater(c.x, c.y - 26, "BRASS KEY!");
+    showBanner("Brass key found — now open the copper door!", 2200);
+  }
+  const current = maze.currents.find(cu => cu.x === x && cu.y === y);
+  if (current && !state.currentLock) {
+    const nx = x + current.dir.x, ny = y + current.dir.y;
+    if (isOpen(maze, nx, ny, state)) {
+      state.currentLock = true; sfx.current();
+      const c = cellCenterPx(x, y);
+      spawnBurst(c.x, c.y, "#9fe8ff", 18, 2.6); spawnFloater(c.x, c.y - 24, `Tide ${current.dir.arrow} push!`, "#bdf3ff");
+      state.queue.unshift(current.dir);
+      setTimeout(() => { state.currentLock = false; }, 420);
+    }
+  }
+  if (x === maze.exit.x && y === maze.exit.y) {
+    // The lighthouse door is barred by the copper-door mechanism: the key is never optional,
+    // even where a braided loop lets you slip around the gate itself.
+    if (maze.door.open) levelCleared();
+    else { sfx.bump(); state.shake = 4; showBanner("The lighthouse door is sealed — open the copper door with the brass key first!", 2400); }
+  }
+  updateHud(true);
+}
+function levelCleared() {
+  state.playing = false; state.finished = true;
+  if (state.levelIdx >= LEVELS.length - 1) sfx.fanfare(); else sfx.win();
+  const timeBonus = Math.max(0, Math.round(520 - state.time * 3));
+  const stepBonus = Math.max(0, Math.round((state.level.par * 1.8 - state.steps) * 2));
+  const oilBonus = Math.round(state.oil * 2);
+  const gained = Math.round((TUNING.scoreLevel + timeBonus + stepBonus + oilBonus) *
+    (1 + state.ngPlus * 0.5)); // NG+ score multiplier
+  state.score += gained; state.totalTime += state.time;
+  const c = cellCenterPx(state.maze.exit.x, state.maze.exit.y);
+  for (let i = 0; i < 5; i++) setTimeout(() => spawnBurst(c.x + (Math.random() - 0.5) * 160, c.y - 60 - Math.random() * 90,
+    ["#ffd98f", "#9fe8d8", "#ff9a7a", "#ffe98a"][i % 4], 30, 3.6), i * 170);
+  state.shake = 3;
+  const last = state.levelIdx >= LEVELS.length - 1;
+  const card = document.querySelector(".card");
+  if (last) {
+    card.innerHTML = `<p class="kicker">THE LIGHT BURNS AGAIN</p><h1>You made it!</h1>
+      <p class="sub">YOU LIT THE FOG HARBOR</p>
+      <p class="story">Eight mazes crossed in the dark, the bell rings over calm water.<br>
+      Total time <b>${formatTime(state.totalTime)}</b> · Steps <b>${state.totalSteps}</b><br>
+      Score <b>${state.score}</b> · Rank <b>${rankFor(state.score, state.totalSteps, 1345)}</b></p>
+      <button id="startBtn">Play again</button>
+      <button id="ngBtn">New Game+ ${state.ngPlus + 1} — thinner oil, swifter beasts, +50% score</button>
+      <p class="tiny">Try for S rank: fewer steps, more oil left, every relic claimed.</p>`;
+  } else {
+    card.innerHTML = `<p class="kicker">LEVEL CLEAR</p><h1>✦ ${state.level.name}</h1>
+      <p class="sub">${state.level.en.toUpperCase()}</p>
+      <p class="story">Time <b>${formatTime(state.time)}</b> · Steps <b>${state.steps}</b> (par ${state.level.par})<br>
+      Clear +${TUNING.scoreLevel} · Speed +${timeBonus} · Steps +${stepBonus} · Oil +${oilBonus}<br>
+      Level bonus <b>+${gained}</b> · Score <b>${state.score}</b></p>
+      <button id="startBtn">Next: Level ${state.levelIdx + 2} ${LEVELS[state.levelIdx + 1].name} →</button>
+      <p class="tiny">The mist thickens. The fog beast is listening for your lamp.</p>`;
+  }
+  $("overlay").hidden = false;
+  $("startBtn").addEventListener("click", () => {
+    ensureAudio(); $("overlay").hidden = true; state.playing = true;
+    if (last) { state.ngPlus = 0; startLevel(0, false); } else startLevel(state.levelIdx + 1, true);
+    showBanner(`Level ${state.levelIdx + 1} · ${state.level.name} — ${state.level.modifier}`, 3000);
+  });
+  const ngBtn = $("ngBtn");
+  if (ngBtn) ngBtn.addEventListener("click", () => {
+    ensureAudio(); $("overlay").hidden = true; state.playing = true;
+    state.ngPlus++; startLevel(0, false);
+    showBanner(`New Game+ ${state.ngPlus} — the fog is thicker, the lamp thinner.`, 3200);
+  });
+  updateHud(true);
+}
+function lampOut() {
+  state.playing = false; sfx.lose(); state.shake = 6;
+  const card = document.querySelector(".card");
+  card.innerHTML = `<p class="kicker">THE LAMP WENT OUT</p><h1>The fog took you</h1>
+    <p class="sub">THE MIST KEEPS THIS NIGHT</p>
+    <p class="story">Your oil ran dry in ${state.level.name} after ${formatTime(state.time)} and ${state.steps} steps.
+    Echo pings and hurrying burn oil — oil flasks and shorter routes keep the light alive.</p>
+    <button id="startBtn">Retry level ${state.levelIdx + 1}</button>
+    <p class="tiny">Score kept: ${state.score}. The lighthouse is still waiting.</p>`;
+  $("overlay").hidden = false;
+  $("startBtn").addEventListener("click", () => {
+    ensureAudio(); $("overlay").hidden = true; state.playing = true;
+    startLevel(state.levelIdx, true); showBanner("Relit — watch the oil this time.");
+  });
+}
+function echoPing() {
+  if (!state.playing) return;
+  const now = performance.now();
+  if (now - state.lastPing < TUNING.pingCooldownMs) return;
+  const pingCost = state.level.pingOil ?? TUNING.pingOil; // Sunken Bell modifier
+  if (state.oil <= pingCost) return;
+  state.lastPing = now; state.oil -= pingCost; sfx.ping();
+  const fresh = exploreAround(state.player.x, state.player.y, TUNING.pingRadius);
+  checkShortcut();
+  state.score += fresh * TUNING.scorePingReveal;
+  state.pingFx = { x: state.player.x, y: state.player.y, at: now };
+  const c = cellCenterPx(state.player.x, state.player.y);
+  spawnFloater(c.x, c.y - 30, `Echo +${fresh} tiles`, "#bdf3e8");
+  updateHud(true);
+}
+function moveBeasts(dt) {
+  state.beastTimer += dt;
+  const beastMs = (state.level.beastMs ?? TUNING.beastStepMs) * (state.ngPlus > 0 ? 0.86 : 1);
+  if (state.beastTimer < beastMs) return;
+  state.beastTimer = 0;
+  for (const beast of state.maze.beasts) {
+    const path = pathForPlayer(state.maze, beast, state.player, { hasKey: true });
+    const chase = path.length > 1 && path.length <= (state.level.chase ?? 12);
+    let next = null;
+    if (chase) next = path[1];
+    else {
+      const options = DIRS.map(d => ({ x: beast.x + d.x, y: beast.y + d.y }))
+        .filter(p => isOpen(state.maze, p.x, p.y, { hasKey: true }));
+      if (options.length) next = options[Math.floor(Math.random() * options.length)];
+    }
+    if (next) { beast.x = next.x; beast.y = next.y; }
+    const beastDist = Math.abs(beast.x - state.player.x) + Math.abs(beast.y - state.player.y);
+    if (state.playing && beastDist >= 2 && beastDist <= 5 && performance.now() - state.beastWarnAt > 2600) {
+      state.beastWarnAt = performance.now();
+      sfx.beastNear(0.028 + (5 - beastDist) * 0.014);
+    }
+    if (beast.x === state.player.x && beast.y === state.player.y && state.playing) {
+      state.oil = Math.max(0, state.oil - TUNING.beastDrain);
+      state.hurtFlash = 1; state.shake = 9; state.hitStop = 90; sfx.beast(); // hit-stop punch
+      const c = cellCenterPx(state.player.x, state.player.y);
+      spawnBurst(c.x, c.y, "#b48ce8", 30, 3.4);
+      spawnFloater(c.x, c.y - 30, `Fog beast drained oil -${TUNING.beastDrain}!`, "#d9c2ff");
+      showBanner("The fog beast lunged — it drank your lamp oil!", 1900);
+      beast.x = beast.home.x; beast.y = beast.home.y; beast.px = beast.x; beast.py = beast.y;
+      updateHud(true);
+    }
+  }
+}
+function update(dtMs) {
+  if (state.frozen) return; // screenshot staging: hold the staged moment still
+  state.fade = Math.max(0, state.fade - dtMs / 620);
+  state.landSquash = Math.max(0, state.landSquash - dtMs / 190);
+  if (state.hitStop > 0) { state.hitStop -= dtMs; state.shake *= 0.8; return; } // impact freeze
+  state.shake *= 0.86; if (state.shake < 0.05) state.shake = 0;
+  state.hurtFlash = Math.max(0, state.hurtFlash - dtMs / 480);
+  for (const beast of state.maze?.beasts ?? []) {
+    beast.px += (beast.x - beast.px) * Math.min(1, dtMs / 190);
+    beast.py += (beast.y - beast.py) * Math.min(1, dtMs / 190);
+  }
+  if (!state.playing) return;
+  state.time += dtMs / 1000;
+  state.oil = Math.max(0, state.oil - TUNING.oilPerSecond * (state.level.drainMul ?? 1) *
+    dtMs / 1000 * (state.hurry && state.moving ? TUNING.hurryOil : 1));
+  if (state.oil < 24 && !state.lowOilWarned) { state.lowOilWarned = true; sfx.lowOil(); showBanner("Low oil — find an oil flask!", 2100); }
+  if (state.oil <= 0) { setMusicUrgency(0); lampOut(); return; }
+  if (state.oil <= 10) { // last 10%: heartbeat + ticking, accelerating as oil falls
+    const urgency = (10 - state.oil) / 10;
+    setMusicUrgency(urgency);
+    state.heartTimer += dtMs;
+    const beatMs = 920 - urgency * 500; // 920ms -> 420ms
+    if (state.heartTimer >= beatMs) {
+      state.heartTimer = 0;
+      sfx.heartbeat(urgency, beatMs / 2000);
+    }
+  } else if (musicUrgency > 0) setMusicUrgency(0);
+  // Tide gate breathes open and shut.
+  if (state.maze.tideGate) {
+    state.tideTimer += dtMs;
+    if (state.tideTimer >= TUNING.tideGateMs) {
+      state.tideTimer = 0;
+      const gate = state.maze.tideGate;
+      if (!(gate.x === state.player.x && gate.y === state.player.y)) {
+        gate.open = !gate.open; sfx.tideGate();
+        const c = cellCenterPx(gate.x, gate.y);
+        spawnFloater(c.x, c.y - 24, gate.open ? "Tide gate open" : "Tide gate shut", "#bdf3ff");
+      }
+    }
+  }
+  moveBeasts(dtMs);
+  if (state.moveAnim) {
+    const a = state.moveAnim; a.t += dtMs;
+    const k = Math.min(1, a.t / a.dur), ease = 1 - Math.pow(1 - k, 3);
+    state.player.px = a.fromX + (a.toX - a.fromX) * ease;
+    state.player.py = a.fromY + (a.toY - a.fromY) * ease;
+    state.moving = true;
+    if (k >= 1) { state.moveAnim = null; state.moving = false; onArrive(); }
+  } else {
+    state.moving = false;
+    let dir = state.queue.shift();
+    if (!dir && state.held.size) dir = DIRS.find(d => state.held.has(d.name));
+    if (dir && !tryStep(dir)) state.queue = [];
+  }
+  hudTick += dtMs;
+  if (hudTick > 90) { hudTick = 0; updateHud(); }
+}
+function updateHud(force = false) {
+  $("timeVal").textContent = formatTime(state.time);
+  $("stepVal").textContent = state.steps;
+  $("scoreVal").textContent = state.score;
+  $("keyVal").textContent = state.hasKey ? "Yes!" : state.maze?.door.open ? "Door open" : "—";
+  $("oilPct").textContent = `${Math.ceil(state.oil)}%`;
+  $("oilFill").style.width = `${state.oil}%`;
+  $("oilFill").style.filter = state.oil < 24 ? "hue-rotate(-24deg) saturate(1.5)" : "";
+  $("oilBox").classList.toggle("critical", state.playing && state.oil <= 10);
+  $("oilHint").textContent = state.oil <= 10
+    ? "⚠ The lamp is dying — find oil NOW!"
+    : "Light shrinks as oil burns. Find oil flasks to refill.";
+  const total = state.maze ? state.maze.w * state.maze.h : 1;
+  $("mapPct").textContent = `${Math.round(state.explored.size / total * 100)}% explored`;
+  const relicLine = $("relicLine");
+  if (relicLine && state.maze) {
+    const gate = state.maze.shortcut;
+    relicLine.textContent =
+      `✦ Relics ${state.relicsGot}/${(state.maze.relics || []).length}` +
+      (gate ? (gate.open ? " · Shortcut gate OPEN" :
+        ` · Shortcut gate opens at ${Math.round(TUNING.shortcutAt * 100)}% lanes explored`) : "") +
+      (state.ngPlus > 0 ? ` · NG+${state.ngPlus}` : "");
+  }
+}
+function frame(now) {
+  const dt = Math.min(50, now - lastFrame); lastFrame = now;
+  update(dt);
+  drawScene(ctx, state, now);
+  drawMinimap(mapCtx, state);
+  requestAnimationFrame(frame);
+}
+
+// --- Screenshot staging (?shot=...): real game states, advanced along the real solution. ---
+function stageShot(kind) {
+  state.frozen = true;
+  $("overlay").hidden = true;
+  if (kind === "cover") { startLevel(1, false); advanceAlongSolution(0.42); state.score = 740; state.oil = 82; }
+  else if (kind === "play") { startLevel(0, false); advanceAlongSolution(0.3); state.score = 260; state.oil = 76; }
+  else if (kind === "critical") { // last-10% oil: guttering lamp, heartbeat vignette, alarm gauge
+    startLevel(5, false); advanceAlongSolution(0.52); state.score = 2940; state.oil = 7;
+  }
+  else if (kind === "win") {
+    startLevel(7, false); advanceAlongSolution(0.97); state.score = 4480;
+    state.totalTime = 742; state.totalSteps = 1188; state.playing = true;
+    state.player.x = state.maze.exit.x; state.player.y = state.maze.exit.y;
+    state.player.px = state.player.x; state.player.py = state.player.y;
+    levelCleared();
+    return;
+  }
+  state.playing = true;
+  state.fade = 0;
+  checkShortcut();
+  $("banner").hidden = true; // staging: no banner over the scene title
+  particles.length = 0; floaters.length = 0; rings.length = 0;
+  echoPingVisualOnly();
+  updateHud(true);
+}
+function advanceAlongSolution(fraction) {
+  const maze = state.maze;
+  const keyPath = pathForPlayer(maze, maze.start, maze.brassKey, { hasKey: false });
+  const doorPath = pathForPlayer(maze, maze.brassKey, maze.door, { hasKey: true });
+  const exitPath = pathForPlayer(maze, maze.door, maze.exit, { hasKey: true });
+  const route = [...keyPath, ...doorPath.slice(1), ...exitPath.slice(1)];
+  const at = Math.max(1, Math.min(route.length - 2, Math.floor(route.length * fraction)));
+  for (let i = 0; i <= at; i++) {
+    exploreAround(route[i].x, route[i].y, 2);
+    for (const f of maze.flasks) if (f.x === route[i].x && f.y === route[i].y) f.taken = true;
+    for (const r of maze.relics || []) if (r.x === route[i].x && r.y === route[i].y && !r.taken) {
+      r.taken = true; state.relicsGot++;
+    }
+  }
+  const pos = route[at];
+  state.player.x = pos.x; state.player.y = pos.y; state.player.px = pos.x; state.player.py = pos.y;
+  state.player.face = route[at + 1].x >= pos.x ? 1 : -1;
+  state.steps = at + Math.floor(at * 0.22); state.time = at * 1.35;
+  const passedKey = at >= keyPath.length - 1, passedDoor = at >= keyPath.length + doorPath.length - 2;
+  state.keyTaken = passedKey; state.hasKey = passedKey && !passedDoor;
+  if (passedDoor) maze.door.open = true;
+  maze.beasts.forEach((beast, i) => { // park beasts in view, mid-hunt behind the keeper
+    const near = route[Math.max(0, at - 7 - i * 6)];
+    beast.x = near.x; beast.y = near.y; beast.px = near.x; beast.py = near.y;
+    exploreAround(near.x, near.y, 2);
+  });
+}
+function echoPingVisualOnly() {
+  exploreAround(state.player.x, state.player.y, TUNING.pingRadius);
+  state.pingFx = { x: state.player.x, y: state.player.y, at: performance.now() - 260 };
+  const c = cellCenterPx(state.player.x, state.player.y);
+  spawnBurst(c.x, c.y, "#ffb84d", 14, 2.2);
+}
+
+startLevel(0, false);
+if (shotMode) stageShot(shotMode);
+requestAnimationFrame(frame);
