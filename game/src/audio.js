@@ -1,18 +1,23 @@
 "use strict";
 // audio.js — procedural WebAudio soundtrack + SFX. No audio files, everything synthesized.
-let actx = null, master = null, muted = false, ambientStarted = false;
+let actx = null, master = null, ambientStarted = false;
+let muted = !!(typeof storeGet === "function" && storeGet("fogHarborPrefs")?.muted);
 
 function ensureAudio() {
   if (actx) { if (actx.state === "suspended") actx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
-  actx = new AC();
-  master = actx.createGain(); master.gain.value = 0.5; master.connect(actx.destination);
+  try { actx = new AC(); } catch { actx = null; return; } // no audio device: play silent
+  master = actx.createGain();
+  master.gain.value = muted ? 0 : 0.5; // M pressed before the first note still mutes
+  master.connect(actx.destination);
   startAmbient();
 }
 function toggleMute() {
   muted = !muted;
   if (master) master.gain.value = muted ? 0 : 0.5;
+  if (typeof storeSet === "function")
+    storeSet("fogHarborPrefs", { ...(storeGet("fogHarborPrefs") || {}), muted });
   return muted;
 }
 function tone(freq, dur, type = "sine", vol = 0.18, slideTo = null, delay = 0) {
@@ -48,8 +53,13 @@ const CHORDS = [
 ];
 const ARP_SCALE = [587.33, 698.46, 783.99, 880.0, 1046.5, 880.0, 783.99, 698.46]; // D F G A C
 const ARP_PATTERN = [0, -1, 2, -1, 4, -1, 3, 2, 0, -1, 5, -1, 4, 3, 2, -1];
+let urgencySent = -1;
 function setMusicUrgency(u) {
   musicUrgency = Math.max(0, Math.min(1, u));
+  // update() calls this every frame while the lamp dies; only touch the audio
+  // params when the value actually moves, not 60 times a second.
+  if (Math.abs(musicUrgency - urgencySent) < 0.02 && urgencySent >= 0) return;
+  urgencySent = musicUrgency;
   if (musicFilter) musicFilter.frequency.setTargetAtTime(750 + musicUrgency * 1400, actx.currentTime, 0.4);
   if (musicGain) musicGain.gain.setTargetAtTime(0.85 + musicUrgency * 0.45, actx.currentTime, 0.4);
 }
@@ -88,7 +98,7 @@ function pluckTone(freq, vol, delay = 0) { // music-box arpeggio note with a sof
   }
 }
 function scheduleChord() {
-  if (!actx) return;
+  if (!actx || muted || document.hidden) return; // silent tab: schedule nothing
   const chord = CHORDS[chordIdx % CHORDS.length];
   padTone(chord.root / 2, 5.6, 0.055);                       // deep root
   chord.notes.forEach((f, i) => padTone(f, 5.6, 0.026 - i * 0.003, i * 0.22));
@@ -101,7 +111,7 @@ function scheduleChord() {
   chordIdx++;
 }
 function scheduleArp() {
-  if (!actx) return;
+  if (!actx || muted || document.hidden) return;
   const idx = ARP_PATTERN[arpStep % ARP_PATTERN.length];
   const sparse = musicUrgency < 0.05 && arpStep % 2 === 1;   // calm: half the notes
   if (idx >= 0 && !sparse) pluckTone(ARP_SCALE[idx], 0.028 + musicUrgency * 0.02);

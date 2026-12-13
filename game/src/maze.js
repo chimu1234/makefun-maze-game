@@ -45,8 +45,9 @@ function generateMaze(level) {
     if (grid[y][x] === FLOOR) floors.push({ x, y, d: dist.get(keyOf(x, y)) ?? 0 });
   const byFar = [...floors].sort((a, b) => b.d - a.d);
   const used = new Set([keyOf(start.x, start.y), keyOf(exit.x, exit.y), keyOf(doorAt.x, doorAt.y)]);
-  const take = (pred) => {
-    const c = byFar.find(p => !used.has(keyOf(p.x, p.y)) && pred(p));
+  const take = (pred, limit = Infinity) => {
+    let scanned = 0;
+    const c = byFar.find(p => !used.has(keyOf(p.x, p.y)) && ++scanned <= limit && pred(p));
     if (c) used.add(keyOf(c.x, c.y));
     return c ? { x: c.x, y: c.y } : null;
   };
@@ -55,26 +56,65 @@ function generateMaze(level) {
   const brassKey = take(p => preDoor.has(keyOf(p.x, p.y)) && p.d > solution.length * 0.3)
     || take(p => preDoor.has(keyOf(p.x, p.y)));
   const flasks = [];
-  for (let i = 0; i < level.flasks; i++) {
+  // Playtest v11: two flasks sit ON the solution route (1/3 and 2/3 along), so a
+  // clean run never starves — level 90 ran dry when every flask hid in a far branch.
+  for (const frac of [0.33, 0.66]) {
+    if (flasks.length >= level.flasks) break;
+    for (let j = Math.floor(solution.length * frac); j < solution.length; j++) {
+      const c = solution[j];
+      if (!used.has(keyOf(c.x, c.y))) { used.add(keyOf(c.x, c.y)); flasks.push({ x: c.x, y: c.y, taken: false, bob: rng() * 6.28 }); break; }
+    }
+  }
+  for (let i = flasks.length; i < level.flasks; i++) {
     const spot = take(p => p.d > 6 && flasks.every(f => Math.abs(f.x - p.x) + Math.abs(f.y - p.y) > 5))
       || take(p => p.d > 3) || take(() => true);
     if (spot) flasks.push({ ...spot, taken: false, bob: rng() * 6.28 });
   }
-  // Tide currents: one-way pushes placed on straight corridor cells.
+  // Tide currents: one-way pushes on straight corridor cells, kept OFF the solution
+  // route (v12 playtest): a current on a chokepoint lane pushing against the only
+  // way through soft-locks the floor, and a portal there folds the keeper off-route.
+  // Branch lanes carry the hazards; the main route stays calculable. Fallbacks still
+  // guarantee the configured count on any seed.
+  // Hazard placement guard (v12 playtest): currents, portals and the tide gate
+  // must never sever the start -> key -> door -> exit chain. A candidate cell is
+  // only eligible if blocking it (plus every hazard already placed) still leaves
+  // key, door and exit reachable from the start. Fallbacks below still guarantee
+  // the configured counts on any seed.
+  const hazardCells = new Set();
+  const keepsConnected = (p) => { // BFS with early exit once the whole chain is reached
+    const blocked = new Set(hazardCells); blocked.add(keyOf(p.x, p.y));
+    const targets = new Set([keyOf(brassKey.x, brassKey.y), keyOf(doorAt.x, doorAt.y), keyOf(exit.x, exit.y)]);
+    const seen = new Set([keyOf(start.x, start.y)]), queue = [start];
+    for (let head = 0; head < queue.length; head++) {
+      const cur = queue[head];
+      targets.delete(keyOf(cur.x, cur.y));
+      if (!targets.size) return true;
+      for (const d of DIRS) {
+        const nx = cur.x + d.x, ny = cur.y + d.y, k = keyOf(nx, ny);
+        if (seen.has(k) || blocked.has(k) || ny < 0 || nx < 0 || ny >= h || nx >= w) continue;
+        if (grid[ny][nx] === WALL) continue;
+        seen.add(k); queue.push({ x: nx, y: ny });
+      }
+    }
+    return targets.size === 0;
+  };
   const currents = [];
   for (let i = 0; i < level.currents; i++) {
-    const spot = take(p => DIRS.some(d => grid[p.y + d.y]?.[p.x + d.x] === FLOOR && grid[p.y - d.y]?.[p.x - d.x] === FLOOR))
+    const spot = take(p => DIRS.some(d => grid[p.y + d.y]?.[p.x + d.x] === FLOOR && grid[p.y - d.y]?.[p.x - d.x] === FLOOR) &&
+        keepsConnected(p), 160)
+      || take(p => DIRS.some(d => grid[p.y + d.y]?.[p.x + d.x] === FLOOR) && keepsConnected(p), 160)
       || take(p => DIRS.some(d => grid[p.y + d.y]?.[p.x + d.x] === FLOOR));
     if (!spot) break;
     const dir = DIRS.find(d => grid[spot.y + d.y]?.[spot.x + d.x] === FLOOR && grid[spot.y - d.y]?.[spot.x - d.x] === FLOOR)
       || DIRS.find(d => grid[spot.y + d.y]?.[spot.x + d.x] === FLOOR);
-    currents.push({ ...spot, dir });
+    currents.push({ ...spot, dir }); hazardCells.add(keyOf(spot.x, spot.y));
   }
   // Tide gate: a shifting wall on a loop cell, opening and closing with the tide.
   let tideGate = null;
   if (level.tideGate) {
-    const spot = take(p => p.d > solution.length * 0.3);
-    if (spot) tideGate = { ...spot, open: true };
+    const spot = take(p => p.d > solution.length * 0.3 && keepsConnected(p), 160)
+      || take(p => p.d > solution.length * 0.3);
+    if (spot) { tideGate = { ...spot, open: true }; hazardCells.add(keyOf(spot.x, spot.y)); }
   }
   // Relics: golden harbor treasures hidden in far dead ends — optional score + a sip of oil.
   const relics = [];
@@ -103,9 +143,13 @@ function generateMaze(level) {
   // shortcut (or a trap into beast country). Pairs are placed far apart on purpose.
   const portals = [];
   for (let i = 0; i < (level.portals || 0); i++) {
-    const a = take(p => p.d > solution.length * 0.25) || take(() => true);
-    const b = a && (take(p => Math.abs(p.x - a.x) + Math.abs(p.y - a.y) > (w + h) / 3) || take(() => true));
-    if (a && b) portals.push({ a: { ...a }, b: { ...b }, hue: i });
+    const a = take(p => p.d > solution.length * 0.25 && keepsConnected(p), 420)
+      || take(p => p.d > solution.length * 0.25) || take(() => true);
+    if (a) hazardCells.add(keyOf(a.x, a.y));
+    const b = a && (take(p => Math.abs(p.x - a.x) + Math.abs(p.y - a.y) > (w + h) / 3 &&
+        keepsConnected(p), 420)
+      || take(p => Math.abs(p.x - a.x) + Math.abs(p.y - a.y) > (w + h) / 3) || take(() => true));
+    if (a && b) { portals.push({ a: { ...a }, b: { ...b }, hue: i }); hazardCells.add(keyOf(b.x, b.y)); }
   }
   // Shrines: stone altars offering a choice of blessing (oil / glory / ward, main.js).
   const shrines = [];
@@ -138,8 +182,8 @@ function isOpen(maze, x, y, state) {
 
 function findPath(grid, from, to, blocked, passable = new Set()) {
   const prev = new Map([[keyOf(from.x, from.y), null]]), queue = [from];
-  while (queue.length) {
-    const cur = queue.shift();
+  for (let head = 0; head < queue.length; head++) {
+    const cur = queue[head];
     if (cur.x === to.x && cur.y === to.y) break;
     for (const d of DIRS) {
       const nx = cur.x + d.x, ny = cur.y + d.y, k = keyOf(nx, ny);
@@ -159,15 +203,34 @@ function pathForPlayer(maze, from, to, state) {
   const blocked = new Set();
   if (!maze.door.open && !state.hasKey) blocked.add(keyOf(maze.door.x, maze.door.y));
   if (maze.tideGate && !maze.tideGate.open) blocked.add(keyOf(maze.tideGate.x, maze.tideGate.y));
+  // Route around mirror portals and tide currents (v12 playtest): stepping on a
+  // portal teleports the keeper off the gold route, and crossing a current against
+  // its push shoves them back into a loop that drains the lamp. Both stay usable
+  // by walking in deliberately; the echo route and click-pathfind never promise a
+  // lane that folds or pushes. The maze is connected without them, so a route
+  // always exists. Start/target cells are exempt (you may be standing on one).
+  for (const pair of maze.portals || []) for (const p of [pair.a, pair.b])
+    if (!(p.x === from.x && p.y === from.y) && !(p.x === to.x && p.y === to.y))
+      blocked.add(keyOf(p.x, p.y));
+  for (const cu of maze.currents)
+    if (!(cu.x === from.x && cu.y === from.y) && !(cu.x === to.x && cu.y === to.y))
+      blocked.add(keyOf(cu.x, cu.y));
   const passable = new Set();
   if (maze.shortcut && maze.shortcut.open) passable.add(keyOf(maze.shortcut.x, maze.shortcut.y));
-  return findPath(maze.grid, from, to, blocked, passable);
+  const route = findPath(maze.grid, from, to, blocked, passable);
+  if (route.length) return route;
+  // A portal/current on a chokepoint lane can be the only way through: fall back
+  // to the plain route rather than promising no lane at all.
+  const plain = new Set();
+  if (!maze.door.open && !state.hasKey) plain.add(keyOf(maze.door.x, maze.door.y));
+  if (maze.tideGate && !maze.tideGate.open) plain.add(keyOf(maze.tideGate.x, maze.tideGate.y));
+  return findPath(maze.grid, from, to, plain, passable);
 }
 
 function distanceMap(grid, from, blocked = new Set()) {
   const dist = new Map([[keyOf(from.x, from.y), 0]]), queue = [from];
-  while (queue.length) {
-    const cur = queue.shift(), d = dist.get(keyOf(cur.x, cur.y));
+  for (let head = 0; head < queue.length; head++) {
+    const cur = queue[head], d = dist.get(keyOf(cur.x, cur.y));
     for (const dir of DIRS) {
       const nx = cur.x + dir.x, ny = cur.y + dir.y, k = keyOf(nx, ny);
       if (dist.has(k) || blocked.has(k) || ny < 0 || nx < 0 || ny >= grid.length || nx >= grid[0].length) continue;

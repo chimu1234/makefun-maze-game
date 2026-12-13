@@ -40,6 +40,13 @@ const HAND_LEVELS = [
 // from harbor word-lists (unique per level); seeds are fixed, so the 124-maze campaign is
 // identical for every keeper. Hand levels above also gain the new mechanics gradually:
 // shrines from level 5, mirror portals from level 9, beast dens from level 13.
+// Act balance (v12): acts I-IV are 6 hand-built floors each (24), acts V-VIII are 25
+// seeded floors each (100) — the title card, act rail, level grid and depth bar all say
+// so with these real counts. Floor 25 eases a step from Act IV's peak (39-45 wide,
+// 3-4 beasts, 74-76 oil against Act IV's 41-49, 4-5, 70-72) while the three new
+// mechanics take over, then size, beasts, hunt speed/range and oil ramp past Act IV
+// to the 55x39 finale. Verified by the all-124 oil simulation (optimal route and
+// 1.6x exploration both finish with oil to spare on every floor).
 HAND_LEVELS.forEach((l, i) => {
   l.shrines = i >= 4 ? 1 : 0;
   l.portals = i >= 8 ? 1 : 0;      // portal pairs
@@ -50,15 +57,31 @@ const NAME_A = ["Mirror", "Shrine", "Beast", "Lantern", "Tide", "Fog", "Bell", "
   "Coral", "Drowned", "Silent", "Golden", "Iron"];
 const NAME_B = ["Shoal", "Reef", "Channel", "Stair", "Vault", "Yard", "Lane", "Gate", "Deep", "Steps",
   "Market", "Cove", "Alley", "Reach", "Hollow", "Spire", "Basin", "Causeway", "Watch", "Garden"];
+// Every floor modifier has a coded effect in main.js — none is flavour text:
+// portalOil (oil back per portal step), shrineOil (extra shrine oil), denMs
+// (den hatch interval), currentBoost (currents push a second lane), plus the
+// drainMul / beastMs / chase / pingOil fields the hand floors already used.
 const MODS = [
-  { modifier: "Mirror portals hum — step in, step out elsewhere" },
-  { modifier: "Shrine choices — oil, glory or a ward", pingOil: 3 },
-  { modifier: "Beast dens stir — do not linger", chase: 15 },
+  { modifier: "Mirror portals hum — +4 oil per portal step", portalOil: 4 },
+  { modifier: "Shrine choices — +12 bonus shrine oil, cheap echoes", pingOil: 3, shrineOil: 12 },
+  { modifier: "Beast dens stir — dens hatch every 11s", chase: 15, denMs: 11000 },
   { modifier: "Oil burns faster here", drainMul: 1.12 },
   { modifier: "Beasts run swift", beastMs: 332 },
   { modifier: "Echoes cost less oil", pingOil: 2 },
   { modifier: "Beasts hunt far", chase: 17 },
-  { modifier: "Twin currents twist the lanes" },
+  { modifier: "Twin currents — currents push two lanes", currentBoost: true },
+];
+// One tint per act wing: walls, lanes and water shift hue as you descend, so
+// depth reads at a glance (render.js actTint). Daily/endless cycle the list.
+const ACT_TINTS = [
+  { wall: "#4d828a", wallAlt: "#41737e", lane: "#d3ba8a", laneAlt: "#bfa473", water: "#0d3348" }, // I Pier sand
+  { wall: "#4a7d7a", wallAlt: "#3a6b68", lane: "#cbb489", laneAlt: "#b39a6d", water: "#0c3038" }, // II Wreckwater
+  { wall: "#527a8c", wallAlt: "#40687e", lane: "#c9b48f", laneAlt: "#ad9a74", water: "#0d2c44" }, // III Sunken Bell
+  { wall: "#46586e", wallAlt: "#37485e", lane: "#bfae8d", laneAlt: "#a08e6f", water: "#0a2438" }, // IV Heart of Fog
+  { wall: "#5d6f9e", wallAlt: "#4a5a8a", lane: "#c4b294", laneAlt: "#a69377", water: "#122a4a" }, // V Mirror Shoals violet
+  { wall: "#4f8474", wallAlt: "#3e6f60", lane: "#d0bc8e", laneAlt: "#b39f72", water: "#0b322e" }, // VI Shrine Reefs jade
+  { wall: "#6e5a6e", wallAlt: "#58475c", lane: "#c2a98b", laneAlt: "#a38a6c", water: "#1c2438" }, // VII Beastwater mauve
+  { wall: "#7a6a52", wallAlt: "#63553f", lane: "#d8c096", laneAlt: "#bfa87c", water: "#14283a" }, // VIII Last Light brass
 ];
 function generatedLevels() {
   const out = [];
@@ -66,16 +89,21 @@ function generatedLevels() {
     for (let i = 0; i < 25; i++) {
       const n = (act - 4) * 25 + i;                 // 0..99
       const tier = act - 4 + i / 25;                // 0..~4 escalation
-      const w = 35 + ((n * 7) % 8) * 2 + Math.min(6, Math.floor(tier) * 2);   // 35..55 odd
-      const h = 23 + ((n * 5) % 6) * 2 + Math.min(6, Math.floor(tier) * 2);   // 23..39 odd
+      const t = n / 99;                             // 0..1 across the seeded half
+      // Size continues from Act IV instead of resetting: 41x29 growing to 53x37
+      // (finale 55x39), with a +-2 lane variation so neighbours never feel stamped.
+      const w = Math.min(53, Math.max(39, 41 + Math.round(t * 6) * 2 + ((n * 7) % 3 - 1) * 2));
+      const h = Math.min(37, Math.max(27, 29 + Math.round(t * 4) * 2 + ((n * 5) % 3 - 1) * 2));
       const mod = MODS[n % MODS.length];
       out.push({
         act, name: `${NAME_A[n % 25]} ${NAME_B[Math.floor(n / 25) + (n % 5) * 4]}`,
-        w: w % 2 ? w : w + 1, h: h % 2 ? h : h + 1,
+        w, h,
         seed: 30000 + n * 7919 + act * 104729,
-        oil: Math.max(64, 78 - Math.floor(tier * 3)),
+        oil: Math.round(76 - t * 8),                // 76 -> 68, continuing Act IV's 70-72
         flasks: 6 + Math.floor(tier) + (n % 3),
-        beasts: Math.min(6, 2 + Math.floor(tier) + (n % 2)),
+        beasts: Math.min(7, 3 + Math.floor(t * 3.2) + (n % 2)), // 3-4 in V up to 6-7 in VIII
+        beastMs: Math.round(372 - t * 36),          // hunters quicken 372ms -> 336ms (mods can override)
+        chase: 13 + Math.round(t * 4),              // hunt range 13 -> 17 lanes (mods can override)
         currents: 7 + Math.floor(tier * 1.5) + (n % 4),
         tideGate: true, relics: 3 + (n % 3),
         portals: 1 + (n % 3),                       // 1-3 mirror portal pairs
@@ -87,12 +115,35 @@ function generatedLevels() {
     }
   }
   // Finale: level 124 is the biggest, densest maze of the campaign.
-  Object.assign(out[99], { name: "Last Light of the Fog Harbor", w: 55, h: 39, oil: 66,
-    flasks: 11, beasts: 6, currents: 15, relics: 6, portals: 3, shrines: 2, dens: 3,
+  Object.assign(out[99], { name: "Last Light of the Fog Harbor", w: 55, h: 39, oil: 70,
+    flasks: 11, beasts: 7, currents: 15, relics: 6, portals: 3, shrines: 2, dens: 3,
     par: 470, modifier: "The last light — every fog trick at once", beastMs: 318, chase: 17 });
   return out;
 }
 const LEVELS = [...HAND_LEVELS, ...generatedLevels()]; // 24 + 100 = 124 mazes
+// Floor structure (v11): every maze is one FLOOR of the fog harbor. The 8 acts are
+// wings stacked as floors — clear a floor, descend the stair at the lighthouse door
+// to the next floor down. floorOf() gives the real floor counters shown in the HUD.
+function floorOf(idx) {
+  const act = LEVELS[idx].act;
+  const inAct = LEVELS.filter(l => l.act === act);
+  return { floor: idx + 1, floors: LEVELS.length,
+    floorInAct: LEVELS.slice(0, idx + 1).filter(l => l.act === act).length,
+    floorsInAct: inAct.length, act };
+}
+// Per-act presentation data, derived from LEVELS so the title card, act rail, level
+// grid and depth bar can never drift from the real campaign: acts I-IV hold 6
+// hand-built floors each, acts V-VIII hold 25 seeded floors each (24 + 100 = 124).
+const ACT_META = ACTS.map((name, act) => {
+  const lv = LEVELS.map((l, i) => ({ l, i })).filter(({ l }) => l.act === act);
+  const range = (fn) => [Math.min(...lv.map(({ l }) => fn(l))), Math.max(...lv.map(({ l }) => fn(l)))];
+  return {
+    act, name, floors: lv.length, kind: act < 4 ? "hand-built" : "seeded",
+    firstFloor: lv[0].i + 1, lastFloor: lv[lv.length - 1].i + 1,
+    w: range(l => l.w), h: range(l => l.h), beasts: range(l => l.beasts), oil: range(l => l.oil),
+    relics: lv.reduce((n, { l }) => n + l.relics, 0),
+  };
+});
 // The 8 keeper tools. Every one has a real, coded effect in main.js (see useTool there):
 // echo route, hurry, flare stun+reveal, chalk breadcrumbs, focus beam, reserve oil,
 // salt ward, restart. TOTALS.tools counts this list, so the claim can never drift.
@@ -119,6 +170,7 @@ const PALETTE = {
 // these is really placed in its maze (verified by the seed sweep over all 124 levels).
 const TOTALS = {
   mazes: LEVELS.length,
+  floors: LEVELS.length, // one floor per maze, descended in order
   acts: ACTS.length,
   tools: TOOLS.length,
   relics: LEVELS.reduce((n, l) => n + l.relics, 0),
@@ -133,7 +185,7 @@ const TOTALS = {
 const TUNING = {
   walkMs: 148, hurryMs: 96, oilPerStep: 0.19, oilPerSecond: 0.38, hurryOil: 2.3,
   flaskOil: 26, pingOil: 5, pingRadius: 5, pingCooldownMs: 1600,
-  beastStepMs: 380, beastDrain: 15, tideGateMs: 5200,
+  beastStepMs: 380, beastDrain: 12, beastImmuneMs: 2600, tideGateMs: 5200,
   scoreFlask: 60, scoreKey: 120, scorePingReveal: 2, scoreLevel: 500,
   scoreRelic: 250, relicOil: 6, shortcutAt: 0.30, // shortcut gate opens at 30% of lanes explored
   // The new tools (v9): each number below is spent/earned exactly as the hotbar says.
@@ -179,6 +231,16 @@ function endlessLevel(depth, baseSeed = 987654321) {
     modifier: `Endless depth ${depth} — clear it and the fog deepens`,
     beastMs: Math.max(300, 380 - depth * 8), chase: Math.min(18, 12 + depth),
   };
+}
+// Tiny guarded storage for the campaign continue point and keeper preferences
+// (mute, camera zoom). file:// pages may deny localStorage, so every access is
+// wrapped: the game simply plays without persistence where storage is refused.
+function storeGet(key) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; }
+  catch { return null; }
+}
+function storeSet(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* play on */ }
 }
 function formatTime(seconds) {
   const m = Math.floor(seconds / 60), s = seconds - m * 60;
