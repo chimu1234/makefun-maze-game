@@ -1,4 +1,4 @@
-# Fog Harbor Lighthouse
+# Fog Harbor Lighthouse — 8 fog mazes, 24 relics, 16 fog beasts
 
 ![make.fun bounty](https://make.fun/badge/best-maze-game-20261212-1200.svg)
 ![rank](https://make.fun/badge/best-maze-game-20261212-1200/chimu1234/makefun-maze-game/rank.svg)
@@ -8,12 +8,14 @@ Bounty: [Make the best maze game](https://make.fun/bounty/best-maze-game-2026121
 
 A complete, original maze game that plays offline in desktop Chrome from its own files.
 The harbor bell has gone quiet and the mist is eating the lanes: carry a lamp with limited
-oil through **eight seeded fog mazes** (31×21 growing to 45×31), gather oil flasks, find the
-brass key, open the copper door, ride one-way tide currents, dodge the fog beasts that drink
-your light, and reach the lit lighthouse door before the lamp dies. The fog is real: your lamp
-lights only a small circle that shrinks as oil burns, explored lanes fade to dim memory, and
-unexplored maze stays near-black — the route can never be read at a glance. Every run is
-**timed and step-counted**, and the **minimap fills in as you explore**.
+oil through **8 seeded fog mazes** (31×21 growing to 45×31), claim **24 golden relics**,
+gather **48 oil flasks**, find each brass key, open the copper door, ride **49 one-way tide
+currents**, dodge **16 fog beasts** that drink your light, and reach the lit lighthouse door
+before the lamp dies. Wrong turns cost oil, so every junction is a calculable decision:
+spend oil on an **echo ping** and a **gold route** lights the way to your objective with its
+step count, or save the oil and trust the **minimap that charts as you explore**. Every run is
+**timed and step-counted against par**, with a 4-tool hotbar (echo ping, hurry, restart, sound)
+and a level-select grid showing all 8 mazes, their sizes, modifiers, relic and beast counts.
 
 ## How to play
 
@@ -23,7 +25,8 @@ Click **Light the lamp** or press Enter.
 
 - **WASD / Arrow keys** — walk (eased tile movement, squash-and-stretch keeper)
 - **Mouse click** — click an explored lane and pathfind there (BFS); the dark cannot be clicked through
-- **Space / E** — echo ping: reveals the map around you, costs lamp oil
+- **Space / E** — echo ping: reveals the map around you and lights a gold route to the
+  current objective (key → door → EXIT) with its step count, costs lamp oil
 - **Shift** — hurry (burns oil faster) · **R** restart level · **M** mute
 - Lamp oil drains with time and steps; your light radius shrinks as it burns. Oil flasks refill it.
 - A brass key opens the copper door on the route; tide currents push you one way; a tide gate
@@ -54,9 +57,9 @@ Click **Light the lamp** or press Enter.
   sweeping beam and dust motes, relics, shortcut gate, particles/rings, minimap that fills
   as you explore.
 - `game/src/main.js` — game state, rules (oil, beasts, relics, shortcut gate, modifiers,
-  New Game+), HUD, screenshot staging `?shot=cover|play|critical|win`.
+  New Game+, gold echo route, level select), HUD, screenshot staging `?shot=cover|map|levels|win`.
 - `game/src/input.js` — keyboard walking, mouse pathfinding, buttons. Loaded last.
-- `screenshots/` — 4 real renders of the game (cover first).
+- `screenshots/` — 4 real renders: climax cover, charted map, level select, win card.
 
 All art is canvas-drawn and all sound is procedural — no external assets, no downloads.
 The soundtrack is a layered WebAudio harbor ambience (slow pads, music-box arpeggio,
