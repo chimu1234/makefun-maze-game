@@ -3,30 +3,32 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fog Harbor Lighthouse — a maze in the mist</title>
+<title>Fog Harbor Lighthouse — 8 fog mazes, 24 relics, 16 fog beasts</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="shell">
   <section id="stageWrap">
-    <canvas id="stage" width="880" height="660"></canvas>
+    <canvas id="stage" width="940" height="680"></canvas>
     <div id="banner" hidden></div>
     <div id="overlay">
       <div class="card">
         <p class="kicker">FOG HARBOR</p>
-        <h1>Fog Harbor<br>Lighthouse</h1>
+        <h1>Fog Harbor Lighthouse</h1>
         <p class="sub">A MAZE IN THE MIST</p>
         <p class="story">The harbor bell has gone quiet and the mist is eating the lanes.
-        Carry your lamp through eight fog-bound mazes where the dark hides every lane beyond your light, gather lamp oil, find the brass
-        key, ride the tide currents — and reach the lighthouse door before your light dies.</p>
+        Carry your lamp through <b>8 fog mazes</b> (31×21 up to 45×31), claim <b>24 golden relics</b>,
+        dodge <b>16 fog beasts</b>, ride <b>49 tide currents</b>, find each brass key — and reach the
+        lighthouse door before your light dies. Every run is timed and step-counted.</p>
         <ul class="how">
           <li><b>WASD / Arrows</b> walk &nbsp;·&nbsp; <b>Click</b> a lane to pathfind there</li>
-          <li><b>Space / E</b> echo ping — reveals the map, costs oil</li>
+          <li><b>Space / E</b> echo ping — reveals the map and lights a <b>gold route</b> to your objective, costs oil</li>
           <li><b>Shift</b> hurry (burns oil faster) &nbsp;·&nbsp; <b>R</b> restart level &nbsp;·&nbsp; <b>M</b> mute</li>
-          <li>Claim golden <b>relics</b> for score, and explore: at 30% of lanes mapped, the chained <b>shortcut gate</b> grinds open.</li>
-          <li>Beware the <b>fog beast</b> — it drinks your light. Unexplored lanes stay black; your map remembers only where you have been.</li>
+          <li>Claim <b>relics</b>, chart 30% of lanes to open the <b>shortcut gate</b>, dodge the <b>fog beast</b> — it drinks your light.</li>
         </ul>
-        <button id="startBtn">Light the lamp</button>
+        <button id="startBtn">Light the lamp — Level 1/8</button>
+        <p class="pickLabel">OR PICK A MAZE — 8 LEVELS, EACH WITH ITS OWN MODIFIER</p>
+        <div id="levelGrid"></div>
         <p class="tiny">Offline · keyboard + mouse · every run timed &amp; step-counted</p>
       </div>
     </div>
@@ -34,14 +36,14 @@
   <aside id="hud">
     <header>
       <h2>Fog Harbor Lighthouse</h2>
-      <p>FOG HARBOR LIGHTHOUSE</p>
+      <p>8 MAZES · 24 RELICS · 16 FOG BEASTS</p>
     </header>
     <div id="levelLine"><span id="levelName">Level 1 · Mist over the Pier</span><span id="levelDots"></span></div>
     <div class="stats">
       <div class="stat"><label>TIME</label><strong id="timeVal">00:00.0</strong></div>
-      <div class="stat"><label>STEPS</label><strong id="stepVal">0</strong></div>
+      <div class="stat"><label>STEPS / PAR</label><strong id="stepVal">0</strong></div>
       <div class="stat"><label>SCORE</label><strong id="scoreVal">0</strong></div>
-      <div class="stat"><label>KEY</label><strong id="keyVal">—</strong></div>
+      <div class="stat"><label>BRASS KEY</label><strong id="keyVal">—</strong></div>
     </div>
     <div id="oilBox">
       <div class="oilHead"><span>LAMP OIL</span><span id="oilPct">100%</span></div>
@@ -49,25 +51,17 @@
       <p id="oilHint">Light shrinks as oil burns. Find oil flasks to refill.</p>
     </div>
     <div id="mapBox">
-      <div class="mapHead"><span>MAP</span><span id="mapPct">0% explored</span></div>
+      <div class="mapHead"><span>MAP</span><span id="mapPct">0% of lanes</span></div>
       <canvas id="minimap" width="300" height="132"></canvas>
-      <p class="mapNote">The map fills in as you explore.</p>
-    </div>
-    <div id="legend">
-      <span><i class="dot exitDot"></i>EXIT — lighthouse door</span>
-      <span><i class="dot oilDot"></i>oil flask</span>
-      <span><i class="dot keyDot"></i>brass key</span>
-      <span><i class="dot beastDot"></i>fog beast</span>
-      <span><i class="dot" style="background:#ffd76e;box-shadow:0 0 9px #ffd76e"></i>relic</span>
-    </div>
+          </div>
     <p id="relicLine">✦ Relics 0/2 · Shortcut gate opens at 30% lanes explored</p>
-    <p id="objective">Objective: reach the lit lighthouse door →</p>
-    <div class="btnRow">
-      <button id="pingBtn">Echo ping</button>
-      <button id="restartBtn">Restart</button>
-      <button id="muteBtn">♪ Sound</button>
+    <div id="hotbar">
+      <button id="pingBtn"><b>Echo ping</b><span>Space · −5 oil · gold route</span></button>
+      <button id="hurryBtn"><b>Hurry</b><span>Shift · faster, burns oil</span></button>
+      <button id="restartBtn"><b>Restart</b><span>R · fresh lamp</span></button>
+      <button id="muteBtn"><b>♪ Sound</b><span>M · harbor ambience</span></button>
     </div>
-    <p class="controls">WASD walk · Click = pathfind · Space echo</p>
+    <p class="controls">WASD walk · Click a lane = pathfind · wrong turns cost oil</p>
   </aside>
 </main>
 <!-- Classic scripts (NOT ES modules): modules are blocked under file://, classic
