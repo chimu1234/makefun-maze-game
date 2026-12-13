@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fog Harbor Lighthouse — 8 fog mazes, 24 relics, 16 fog beasts</title>
+<title>Fog Harbor Lighthouse — 24 fog mazes, 4 acts, 81 relics, 72 fog beasts, 8 tools</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,19 +15,22 @@
       <div class="card">
         <p class="kicker">FOG HARBOR</p>
         <h1>Fog Harbor Lighthouse</h1>
-        <p class="sub">A MAZE IN THE MIST</p>
+        <p class="sub">24 MAZES · 4 ACTS · 8 KEEPER TOOLS · DAILY SEED · ENDLESS FOG</p>
         <p class="story">The harbor bell has gone quiet and the mist is eating the lanes.
-        Carry your lamp through <b>8 fog mazes</b> (31×21 up to 45×31), claim <b>24 golden relics</b>,
-        dodge <b>16 fog beasts</b>, ride <b>49 tide currents</b>, find each brass key — and reach the
-        lighthouse door before your light dies. Every run is timed and step-counted.</p>
+        Carry your lamp through <b>24 seeded fog mazes</b> (29×21 up to 49×33), claim
+        <b>81 golden relics</b>, dodge <b>72 fog beasts</b>, ride <b>197 tide currents</b>,
+        gather <b>161 oil flasks</b>, find each brass key — and reach the lighthouse door
+        before your light dies. Every run is timed and step-counted against par.</p>
         <ul class="how">
-          <li><b>WASD / Arrows</b> walk &nbsp;·&nbsp; <b>Click</b> a lane to pathfind there</li>
-          <li><b>Space / E</b> echo ping — reveals the map and lights a <b>gold route</b> to your objective, costs oil</li>
-          <li><b>Shift</b> hurry (burns oil faster) &nbsp;·&nbsp; <b>R</b> restart level &nbsp;·&nbsp; <b>M</b> mute</li>
-          <li>Claim <b>relics</b>, chart 30% of lanes to open the <b>shortcut gate</b>, dodge the <b>fog beast</b> — it drinks your light.</li>
+          <li><b>WASD / Arrows</b> walk · <b>Click</b> a lane to pathfind · <b>Space</b> echo ping (gold route)</li>
+          <li><b>F</b> flare stuns beasts · <b>C</b> chalk mark · <b>Q</b> focus beam · <b>G</b> reserve oil · <b>V</b> salt ward · <b>Shift</b> hurry</li>
         </ul>
-        <button id="startBtn">Light the lamp — Level 1/8</button>
-        <p class="pickLabel">OR PICK A MAZE — 8 LEVELS, EACH WITH ITS OWN MODIFIER</p>
+        <button id="startBtn">Light the lamp — Level 1/24</button>
+        <div class="modeRow">
+          <button id="dailyBtn"><b>Daily seed</b><span>same fog for everyone today</span></button>
+          <button id="endlessBtn"><b>Endless fog</b><span>depth after depth, no shore</span></button>
+        </div>
+        <p class="pickLabel">OR PICK A MAZE — 24 LEVELS IN 4 ACTS, EACH WITH ITS OWN MODIFIER</p>
         <div id="levelGrid"></div>
         <p class="tiny">Offline · keyboard + mouse · every run timed &amp; step-counted</p>
       </div>
@@ -36,9 +39,10 @@
   <aside id="hud">
     <header>
       <h2>Fog Harbor Lighthouse</h2>
-      <p>8 MAZES · 24 RELICS · 16 FOG BEASTS</p>
+      <p>24 MAZES · 81 RELICS · 72 FOG BEASTS</p>
+      <button id="muteBtn" title="Sound on/off (M)"><b>♪</b></button>
     </header>
-    <div id="levelLine"><span id="levelName">Level 1 · Mist over the Pier</span><span id="levelDots"></span></div>
+    <div id="levelLine"><span id="levelName">Act I · Level 1/24 · Mist over the Pier</span><span id="levelDots"></span></div>
     <div class="stats">
       <div class="stat"><label>TIME</label><strong id="timeVal">00:00.0</strong></div>
       <div class="stat"><label>STEPS / PAR</label><strong id="stepVal">0</strong></div>
@@ -52,14 +56,19 @@
     </div>
     <div id="mapBox">
       <div class="mapHead"><span>MAP</span><span id="mapPct">0% of lanes</span></div>
-      <canvas id="minimap" width="300" height="132"></canvas>
-          </div>
+      <canvas id="minimap" width="300" height="118"></canvas>
+    </div>
     <p id="relicLine">✦ Relics 0/2 · Shortcut gate opens at 30% lanes explored</p>
+    <p class="toolsHead">8 KEEPER TOOLS</p>
     <div id="hotbar">
       <button id="pingBtn"><b>Echo ping</b><span>Space · −5 oil · gold route</span></button>
       <button id="hurryBtn"><b>Hurry</b><span>Shift · faster, burns oil</span></button>
-      <button id="restartBtn"><b>Restart</b><span>R · fresh lamp</span></button>
-      <button id="muteBtn"><b>♪ Sound</b><span>M · harbor ambience</span></button>
+      <button id="flareBtn"><b>Flare</b><span>F · −8 oil · stun beasts</span></button>
+      <button id="chalkBtn"><b>Chalk mark</b><span>C · 0/40 marks</span></button>
+      <button id="focusBtn"><b>Focus beam</b><span>Q · wider light, faster burn</span></button>
+      <button id="reserveBtn"><b>Reserve flask</b><span>G · +18 oil · 2 left</span></button>
+      <button id="wardBtn"><b>Salt ward</b><span>V · −6 oil · beasts flee 6s</span></button>
+      <button id="restartBtn"><b>Restart</b><span>R · fresh lamp, same maze</span></button>
     </div>
     <p class="controls">WASD walk · Click a lane = pathfind · wrong turns cost oil</p>
   </aside>
