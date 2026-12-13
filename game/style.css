@@ -36,7 +36,7 @@ body{background:#071824 radial-gradient(1100px 700px at 30% 0%,#123a4d 0%,#07182
   border:1px solid rgba(160,220,205,.2);box-shadow:0 24px 70px rgba(0,0,0,.5)}
 #hud header h2{font-size:16.5px;white-space:nowrap;letter-spacing:.05em;color:#fff3d6;text-shadow:0 0 22px rgba(255,184,77,.45)}
 #hud header p{font-size:10px;letter-spacing:.16em;white-space:nowrap;color:#9fd8c8;margin-top:2px}
-#levelLine{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;white-space:nowrap;font-weight:700;color:#ffe2a8}
+#levelLine{display:flex;justify-content:space-between;align-items:center;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;color:#ffe2a8}
 #levelDots{display:none}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 #hud header{position:relative}
@@ -91,11 +91,11 @@ body{background:#071824 radial-gradient(1100px 700px at 30% 0%,#123a4d 0%,#07182
 #hotbar span{display:block;font-size:9.5px;color:#bfe3d8;margin-top:1px;white-space:nowrap}
 @media (max-width:1280px){#shell{transform:scale(.97)}}
 .pickLabel{margin:8px 0 4px;font-size:11px;letter-spacing:.24em;color:#9fd8c8;font-weight:800}
-#levelGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;text-align:left}
+#levelGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;text-align:left;max-height:238px;overflow-y:auto;padding-right:4px;scrollbar-width:thin}
 .levelTile{cursor:pointer;border:1px solid rgba(160,220,205,.3);border-radius:9px;padding:4px 7px;
   background:rgba(255,255,255,.05);color:#e8f4ef;font-family:inherit;transition:all .15s}
 .levelTile:hover{background:rgba(255,184,77,.16);border-color:rgba(255,205,100,.7);transform:translateY(-1px)}
-.levelTile b{display:block;font-size:11.5px;line-height:1.25;color:#fff3d6}
+.levelTile b{display:block;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;color:#fff3d6}
 .levelTile span{display:block;font-size:10.5px;color:#ffd98f;font-weight:700;margin:2px 0}
 .levelTile em{display:block;font-size:11.5px;color:#a9cabe;font-style:normal}
 .winTiles{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:16px 0 10px}
