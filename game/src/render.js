@@ -3,6 +3,7 @@
 // lighthouse exit with sweeping beam, relics, shortcut gate, minimap, particles/rings.
 // Canvas-drawn art only (no image files). Reads state, never mutates game rules.
 const P = PALETTE;
+const VW = 940, VH = 680; // stage size; the maze fills most of it, HUD sits beside it
 
 const particles = [], floaters = [], rings = [];
 function spawnBurst(x, y, color, n = 16, speed = 2.4) {
@@ -18,9 +19,9 @@ function spawnFloater(x, y, text, color = "#ffe29a") {
   floaters.push({ x, y, text, color, life: 1 });
 }
 function hash(x, y) { let n = (x * 374761393 + y * 668265263) ^ 0x5bf03635; n = (n ^ (n >> 13)) * 1274126177; return ((n ^ (n >> 16)) >>> 0) / 4294967295; }
-function layout(maze, W = 880, H = 660) {
-  const cell = Math.floor(Math.min((W - 56) / maze.w, (H - 118) / maze.h));
-  return { cell, ox: Math.round((W - cell * maze.w) / 2), oy: Math.round((H - cell * maze.h) / 2) + 30 };
+function layout(maze, W = VW, H = VH) {
+  const cell = Math.floor(Math.min((W - 36) / maze.w, (H - 104) / maze.h));
+  return { cell, ox: Math.round((W - cell * maze.w) / 2), oy: Math.round((H - cell * maze.h) / 2) + 38 };
 }
 const cx = (L, x) => L.ox + (x + 0.5) * L.cell;
 const cy = (L, y) => L.oy + (y + 0.5) * L.cell;
@@ -32,14 +33,15 @@ function drawScene(ctx, state, now) {
   if (state.shake > 0.2) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
   drawFloor(ctx, state, L, t);
   drawCurrents(ctx, state, L, t);
-  drawPickups(ctx, state, L, t);
   drawShortcut(ctx, state, L, t);
   drawWalls(ctx, state, L, t);
+  drawFogAndLight(ctx, state, L, t); // fog is an edge tint UNDER the actors, never over them
+  drawGoldRoute(ctx, state, L, t);
+  drawPickups(ctx, state, L, t);
   drawGateAndDoor(ctx, state, L, t);
   drawLighthouseExit(ctx, state, L, t);
-  for (const beast of maze.beasts) drawFogBeast(ctx, beast, L, t);
+  maze.beasts.forEach((beast, i) => drawFogBeast(ctx, beast, L, t, i === 0)); // label only the nearest hunter
   drawPlayer(ctx, state, L, t);
-  drawFogAndLight(ctx, state, L, t);
   drawPingRing(ctx, state, L, t);
   drawParticles(ctx);
   drawRings(ctx);
@@ -47,15 +49,15 @@ function drawScene(ctx, state, now) {
   ctx.restore();
   if (state.fade > 0.01) { // level transition: fade in from harbor dark
     ctx.fillStyle = `rgba(2,9,16,${Math.min(0.92, state.fade)})`;
-    ctx.fillRect(0, 0, 880, 660);
+    ctx.fillRect(0, 0, VW, VH);
   }
   drawSceneTitle(ctx, state, t);
 }
 
 function drawHarborWater(ctx, t) {
-  const g = ctx.createLinearGradient(0, 0, 0, 660);
+  const g = ctx.createLinearGradient(0, 0, 0, VH);
   g.addColorStop(0, "#081f30"); g.addColorStop(0.55, "#051624"); g.addColorStop(1, "#020d16");
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 880, 660);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
   ctx.strokeStyle = "rgba(140,210,200,0.08)"; ctx.lineWidth = 2;
   for (let i = 0; i < 26; i++) {
     const y = 18 + i * 26 + Math.sin(t * 0.7 + i) * 3, x = (hash(i, 7) * 820 + t * (6 + i % 5)) % 900 - 20;
@@ -64,7 +66,7 @@ function drawHarborWater(ctx, t) {
   }
   // Water shimmer: twinkling sparkles + a moon-glitter column on the harbor.
   for (let i = 0; i < 90; i++) {
-    const sx = hash(i, 31) * 880, sy = 40 + hash(i, 47) * 600;
+    const sx = hash(i, 31) * VW, sy = 40 + hash(i, 47) * 620;
     const tw = Math.max(0, Math.sin(t * (1.6 + hash(i, 3) * 2.4) + i * 2.7));
     if (tw < 0.55) continue;
     ctx.fillStyle = `rgba(190,235,225,${(tw - 0.55) * 0.5})`;
@@ -91,7 +93,7 @@ function drawFloor(ctx, state, L, t) {
   for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
     if (maze.grid[y][x] === WALL) continue;
     const px = L.ox + x * c, py = L.oy + y * c, h = hash(x, y);
-    ctx.fillStyle = h > 0.5 ? "#8f7d5c" : "#7a6a4e";
+    ctx.fillStyle = h > 0.5 ? "#d3ba8a" : "#bfa473";
     ctx.fillRect(px, py, c, c);
     ctx.strokeStyle = "rgba(10,30,38,0.35)"; ctx.lineWidth = 1;
     ctx.strokeRect(px + 0.5, py + 0.5, c - 1, c - 1);
@@ -147,10 +149,10 @@ function drawWalls(ctx, state, L) {
       ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.fillRect(px, py + c + lift * 0.28, c, 3);
     }
     const top = ctx.createLinearGradient(px, py - lift, px, py + c - lift);
-    top.addColorStop(0, h > 0.5 ? "#1d3d49" : "#17313c"); top.addColorStop(1, "#0c1f29");
+    top.addColorStop(0, h > 0.5 ? "#4d828a" : "#41737e"); top.addColorStop(1, "#28505c");
     ctx.fillStyle = top;
     roundRect(ctx, px + 1, py - lift + 1, c - 2, c - 2, Math.min(7, c * 0.2)); ctx.fill();
-    ctx.strokeStyle = "rgba(170,220,205,0.16)"; ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(190,235,220,0.34)"; ctx.lineWidth = 1;
     roundRect(ctx, px + 1.5, py - lift + 1.5, c - 3, c - 3, Math.min(7, c * 0.2)); ctx.stroke();
     if (h > 0.72) { // moss cap
       ctx.fillStyle = "rgba(95,158,122,0.75)";
@@ -327,11 +329,21 @@ function drawLighthouseExit(ctx, state, L, t) {
     ctx.fillStyle = `rgba(255,236,180,${0.35 * (1 - d / beamLen)})`;
     ctx.beginPath(); ctx.arc(mx, my, 1.8, 0, 6.283); ctx.fill();
   }
+  // Vertical light pillar: the one saturated focal point, findable from anywhere.
+  const pillar = ctx.createLinearGradient(0, baseY - c * 7.5, 0, baseY);
+  pillar.addColorStop(0, "rgba(255,214,110,0)");
+  pillar.addColorStop(0.55, `rgba(255,214,110,${0.16 + Math.sin(t * 2.2) * 0.05})`);
+  pillar.addColorStop(1, "rgba(255,190,80,0.34)");
+  ctx.fillStyle = pillar;
+  ctx.beginPath();
+  ctx.moveTo(x - c * 0.34, baseY); ctx.lineTo(x - c * 0.85, baseY - c * 7.5);
+  ctx.lineTo(x + c * 0.85, baseY - c * 7.5); ctx.lineTo(x + c * 0.34, baseY);
+  ctx.closePath(); ctx.fill();
   const glow = ctx.createRadialGradient(x, baseY - c * 0.6, 2, x, baseY - c * 0.6, c * 2.3);
   glow.addColorStop(0, "rgba(255,205,100,0.55)"); glow.addColorStop(1, "rgba(255,205,100,0)");
   ctx.fillStyle = glow; ctx.fillRect(x - c * 2.4, baseY - c * 3, c * 4.8, c * 4.4);
   // Tower: striped, tapered, with a lit door at its foot — the way out.
-  const tw = c * 1.08, th = c * 3.0, tx = x - tw / 2, ty = baseY - th;
+  const tw = c * 1.55, th = c * 4.3, tx = x - tw / 2, ty = baseY - th;
   ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.beginPath(); ctx.ellipse(x, baseY + 3, tw * 0.72, 7, 0, 0, 6.283); ctx.fill();
   for (let i = 0; i < 5; i++) {
     const y0 = ty + th * i / 5, inset = i * 1.6;
@@ -357,7 +369,7 @@ function drawLighthouseExit(ctx, state, L, t) {
   ctx.arc(x, baseY - dh + dw / 2, dw / 2, Math.PI, 0); ctx.lineTo(x + dw / 2, baseY); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = "#7a4a1e"; ctx.lineWidth = 2.4; ctx.stroke();
   // EXIT flag label, readable at thumbnail size.
-  ctx.font = `900 ${Math.max(15, c * 0.52)}px sans-serif`; ctx.textAlign = "center";
+  ctx.font = `900 ${Math.max(19, c * 0.66)}px sans-serif`; ctx.textAlign = "center";
   const label = "EXIT", wLabel = ctx.measureText(label).width + 22;
   const labelX = Math.max(wLabel / 2 + 8, Math.min(872 - wLabel / 2, x));
   ctx.fillStyle = "rgba(6,26,36,0.88)"; roundRect(ctx, labelX - wLabel / 2, ty - c * 1.42, wLabel, c * 0.72, 999); ctx.fill();
@@ -366,23 +378,29 @@ function drawLighthouseExit(ctx, state, L, t) {
   ctx.fillStyle = "#ffd98f"; ctx.fillText(label, labelX, ty - c * 1.42 + c * 0.5);
 }
 
-function drawFogBeast(ctx, beast, L, t) {
+function drawFogBeast(ctx, beast, L, t, labelled = true) {
   const c = L.cell, x = L.ox + (beast.px + 0.5) * c, y = L.oy + (beast.py + 0.5) * c + Math.sin(t * 2.6 + beast.phase) * 3;
   const glow = ctx.createRadialGradient(x, y, 2, x, y, c * 1.25);
-  glow.addColorStop(0, "rgba(150,110,220,0.4)"); glow.addColorStop(1, "rgba(150,110,220,0)");
+  glow.addColorStop(0, "rgba(255,60,50,0.5)"); glow.addColorStop(1, "rgba(150,110,220,0)");
   ctx.fillStyle = glow; ctx.fillRect(x - c * 1.3, y - c * 1.3, c * 2.6, c * 2.6);
-  ctx.fillStyle = "rgba(74,54,110,0.92)";
+  ctx.fillStyle = "rgba(122,26,34,0.96)";
   for (let i = 0; i < 7; i++) {
-    const a = i / 7 * 6.283 + t * 0.7, r = c * 0.3;
+    const a = i / 7 * 6.283 + t * 0.7, r = c * 0.42;
     ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.4, r * (0.55 + hash(i, 3) * 0.3), 0, 6.283); ctx.fill();
   }
-  ctx.beginPath(); ctx.arc(x, y, c * 0.34, 0, 6.283); ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, c * 0.46, 0, 6.283); ctx.fill();
   // Two hungry eyes tracking the lamp.
   for (const s of [-1, 1]) {
     ctx.fillStyle = "#f4e9ff"; ctx.beginPath(); ctx.arc(x + s * c * 0.14, y - c * 0.06, c * 0.085, 0, 6.283); ctx.fill();
     ctx.fillStyle = "#2a1845"; ctx.beginPath(); ctx.arc(x + s * c * 0.14, y - c * 0.05, c * 0.042, 0, 6.283); ctx.fill();
   }
-  ctx.strokeStyle = "rgba(244,233,255,0.9)"; ctx.lineWidth = 2; ctx.lineCap = "round";
+  ctx.strokeStyle = "#ff5a4d"; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.arc(x, y, c * (0.62 + Math.sin(t * 5 + beast.phase) * 0.06), 0, 6.283); ctx.stroke();
+  if (labelled) {
+    ctx.fillStyle = "#ffb3a7"; ctx.font = `900 ${Math.max(11, c * 0.4)}px sans-serif`; ctx.textAlign = "center";
+    ctx.fillText("FOG BEAST", x, y - c * 0.86);
+  }
+  ctx.strokeStyle = "rgba(255,240,230,0.95)"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
   ctx.beginPath();
   for (let i = 0; i < 4; i++) { const fx = x - c * 0.15 + i * c * 0.1; ctx.moveTo(fx, y + c * 0.13); ctx.lineTo(fx + c * 0.04, y + c * 0.22); }
   ctx.stroke();
@@ -399,7 +417,7 @@ function drawPlayer(ctx, state, L, t) {
   pool.addColorStop(0, "rgba(255,196,96,0.4)"); pool.addColorStop(1, "rgba(255,196,96,0)");
   ctx.fillStyle = pool; ctx.fillRect(x - c * 3.4, y - c * 3.4, c * 6.8, c * 6.8);
   ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.beginPath(); ctx.ellipse(x, y + c * 0.4, c * 0.3, c * 0.11, 0, 0, 6.283); ctx.fill();
-  ctx.save(); ctx.translate(x, y - bob); ctx.scale(p.face * (2 - squash) * 0.96 + 0.04, squash);
+  ctx.save(); ctx.translate(x, y - bob); ctx.scale(1.38 * (p.face * (2 - squash) * 0.96 + 0.04), 1.38 * squash);
   // Cloak body.
   const cloak = ctx.createLinearGradient(0, -c * 0.42, 0, c * 0.42);
   cloak.addColorStop(0, "#2e7d6b"); cloak.addColorStop(1, "#17463e");
@@ -434,6 +452,15 @@ function drawPlayer(ctx, state, L, t) {
   ctx.strokeStyle = "#3a2c1a"; ctx.lineWidth = 2.4;
   ctx.beginPath(); ctx.arc(lx, ly - c * 0.2, c * 0.1, Math.PI, 0); ctx.stroke();
   ctx.restore(); ctx.restore();
+  // Gold ring + YOU pill: the keeper reads instantly at thumbnail size.
+  ctx.strokeStyle = "#ffd76e"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(x, y + c * 0.52, c * 0.52, c * 0.2, 0, 0, 6.283); ctx.stroke();
+  ctx.font = `900 ${Math.max(13, c * 0.46)}px sans-serif`; ctx.textAlign = "center";
+  const yw = ctx.measureText("YOU").width + 18;
+  ctx.fillStyle = "rgba(6,26,36,0.9)"; roundRect(ctx, x - yw / 2, y - c * 1.28, yw, c * 0.62, 999); ctx.fill();
+  ctx.strokeStyle = "#ffd76e"; ctx.lineWidth = 1.8;
+  roundRect(ctx, x - yw / 2, y - c * 1.28, yw, c * 0.62, 999); ctx.stroke();
+  ctx.fillStyle = "#ffe9b0"; ctx.fillText("YOU", x, y - c * 1.28 + c * 0.44);
 }
 
 function drawFogAndLight(ctx, state, L, t) {
@@ -447,16 +474,16 @@ function drawFogAndLight(ctx, state, L, t) {
   const gutter = urgency > 0
     ? 1 - urgency * (0.16 + 0.13 * Math.sin(t * 17) + 0.09 * Math.sin(t * 29 + 1.7) + 0.07 * Math.sin(t * 47))
     : 1;
-  const lightCells = (1.65 + (state.oil / 100) * 2.55) * gutter; // ~4.2 cells full, ~1.7 cells dying
+  const lightCells = (2.1 + (state.oil / 100) * 3.1) * gutter; // ~5.2 cells full, ~2.1 cells dying
   const lightR = c * lightCells;
   for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
     const d = Math.hypot(cx(L, x) - px, cy(L, y) - py);
     const seen = state.explored.has(`${x},${y}`);
     let alpha;
     if (d < lightR * 0.52) alpha = 0;
-    else if (d < lightR) alpha = 0.18 + ((d / lightR - 0.52) / 0.48) * 0.62;
-    else alpha = seen ? 0.66 : 0.94;
-    if (alpha > 0.02) { ctx.fillStyle = `rgba(2,9,16,${alpha})`; ctx.fillRect(L.ox + x * c, L.oy + y * c - c * 0.34, c, c * 1.38); }
+    else if (d < lightR) alpha = 0.06 + ((d / lightR - 0.52) / 0.48) * 0.3;
+    else alpha = seen ? 0.24 : 0.52; // explored lanes stay readable; unexplored is a teal tint
+    if (alpha > 0.02) { ctx.fillStyle = `rgba(4,26,38,${alpha})`; ctx.fillRect(L.ox + x * c, L.oy + y * c - c * 0.34, c, c * 1.38); }
   }
   // The lighthouse beacon faintly pierces the fog — a bearing, not a route.
   const ex = cx(L, maze.exit.x), ey = cy(L, maze.exit.y);
@@ -464,9 +491,6 @@ function drawFogAndLight(ctx, state, L, t) {
   beacon.addColorStop(0, `rgba(255,205,100,${0.34 + Math.sin(t * 2.2) * 0.1})`);
   beacon.addColorStop(1, "rgba(255,205,100,0)");
   ctx.fillStyle = beacon; ctx.fillRect(ex - c * 2.2, ey - c * 2.2, c * 4.4, c * 4.4);
-  ctx.font = `900 ${Math.max(11, c * 0.52)}px sans-serif`; ctx.textAlign = "center";
-  ctx.fillStyle = "rgba(255,217,143,0.75)";
-  ctx.fillText("EXIT", ex, ey - c * 0.72);
   // Drifting mist banks, kept faint so they never lift the darkness.
   for (let i = 0; i < 9; i++) {
     const mx = ((hash(i, 11) * 1000 + t * (7 + i * 2)) % 1020) - 70;
@@ -486,17 +510,55 @@ function drawFogAndLight(ctx, state, L, t) {
   // Warm halo inside the light, deep vignette outside it.
   const halo = ctx.createRadialGradient(px, py, lightR * 0.15, px, py, lightR * 1.5);
   halo.addColorStop(0, "rgba(255,210,120,0.13)"); halo.addColorStop(0.62, "rgba(255,190,90,0.02)"); halo.addColorStop(1, "rgba(1,6,12,0.5)");
-  ctx.fillStyle = halo; ctx.fillRect(0, 0, 880, 660);
-  if (state.hurtFlash > 0) { ctx.fillStyle = `rgba(150,90,220,${state.hurtFlash * 0.22})`; ctx.fillRect(0, 0, 880, 660); }
+  ctx.fillStyle = halo; ctx.fillRect(0, 0, VW, VH);
+  if (state.hurtFlash > 0) { ctx.fillStyle = `rgba(150,90,220,${state.hurtFlash * 0.22})`; ctx.fillRect(0, 0, VW, VH); }
   if (urgency > 0) { // heartbeat vignette closing in from the edges
     const beat = Math.pow(Math.max(0, Math.sin(t * (5 + urgency * 5))), 3);
     const vg = ctx.createRadialGradient(px, py, lightR * 0.8, px, py, 620);
     vg.addColorStop(0, "rgba(60,8,8,0)");
     vg.addColorStop(1, `rgba(70,10,10,${0.15 + urgency * 0.27 + beat * 0.15})`);
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, 880, 660);
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
   }
 }
 
+// Gold route: echo ping lights the way to the current objective for a few seconds —
+// a calculable decision (oil for certainty), drawn as marching gold chevrons.
+function drawGoldRoute(ctx, state, L, t) {
+  if (!state.routeCells || performance.now() >= state.routeUntil) return;
+  const c = L.cell, fade = Math.min(1, (state.routeUntil - performance.now()) / 900);
+  ctx.save();
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.setLineDash([2, c * 0.55]); ctx.lineDashOffset = -t * 52;
+  for (const [style, width] of [[`rgba(40,24,4,${0.75 * fade})`, Math.max(7, c * 0.4)],
+                                [`rgba(255,205,80,${0.95 * fade})`, Math.max(4.6, c * 0.27)]]) {
+    ctx.strokeStyle = style; ctx.lineWidth = width;
+    ctx.beginPath();
+    state.routeCells.forEach((p, i) => {
+      const x = cx(L, p.x), y = cy(L, p.y);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+  ctx.strokeStyle = `rgba(255,205,80,${0.95 * fade})`;
+  ctx.lineWidth = Math.max(4.6, c * 0.27);
+  ctx.beginPath();
+  state.routeCells.forEach((p, i) => {
+    const x = cx(L, p.x), y = cy(L, p.y);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = `rgba(255,233,176,${fade})`;
+  state.routeCells.forEach((p, i) => {
+    if (i % 4 !== 2 || i === state.routeCells.length - 1) return;
+    const n = state.routeCells[i + 1];
+    const a = Math.atan2(n.y - p.y, n.x - p.x), x = cx(L, p.x), y = cy(L, p.y), r = c * 0.3;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(-r * 0.7, -r * 0.75); ctx.lineTo(-r * 0.7, r * 0.75);
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  });
+  ctx.restore();
+}
 function drawPingRing(ctx, state, L, t) {
   if (!state.pingFx) return;
   const age = state.frozen ? 0.38 : (performance.now() - state.pingFx.at) / 900;
@@ -543,20 +605,34 @@ function drawFloaters(ctx) {
 }
 function drawSceneTitle(ctx, state, t) {
   ctx.textAlign = "left";
-  ctx.font = "800 25px sans-serif"; ctx.fillStyle = "rgba(255,243,214,0.96)";
-  ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 8;
-  ctx.fillText(`Level ${state.levelIdx + 1} · ${state.level.name}`, 22, 38);
-  ctx.font = "600 14px sans-serif"; ctx.fillStyle = "rgba(191,227,216,0.95)";
-  ctx.fillText(`${state.level.en} · reach the lighthouse door before the oil dies`, 22, 60);
+  ctx.font = "900 29px sans-serif"; ctx.fillStyle = "rgba(255,243,214,0.98)";
+  ctx.shadowColor = "rgba(0,0,0,0.65)"; ctx.shadowBlur = 8;
+  ctx.fillText(`Level ${state.levelIdx + 1}/${TOTALS.mazes} · ${state.level.name}`, 20, 36);
+  ctx.font = "700 15px sans-serif"; ctx.fillStyle = "rgba(191,227,216,0.97)";
+  ctx.fillText(`${state.level.modifier} · wrong turns cost oil`, 20, 60);
   ctx.shadowBlur = 0;
+  // Objective banner: the calculable decision, always on screen.
+  const goal = state.maze.door.open ? "EXIT — lighthouse door!"
+    : state.hasKey ? "Unlock the copper door (key ✓)"
+    : "Brass key → copper door → EXIT";
+  ctx.font = "900 17px sans-serif";
+  const routeNote = state.routeCells && performance.now() < state.routeUntil
+    ? ` · gold route ${state.routeCells.length - 1} steps` : "";
+  const label = `OBJECTIVE: ${goal}${routeNote}`, w = ctx.measureText(label).width + 30;
+  ctx.fillStyle = "rgba(6,26,36,0.88)"; roundRect(ctx, VW - w - 16, 44, w, 34, 999); ctx.fill();
+  ctx.strokeStyle = "rgba(255,205,100,0.9)"; ctx.lineWidth = 1.8;
+  roundRect(ctx, VW - w - 16, 44, w, 34, 999); ctx.stroke();
+  ctx.fillStyle = "#ffd98f"; ctx.textAlign = "center";
+  ctx.fillText(label, VW - w / 2 - 16, 67);
+  ctx.textAlign = "left";
   if (state.oil <= 10 && state.playing) {
     const pulse = 0.72 + 0.28 * Math.sin(t * 11);
     ctx.textAlign = "right"; ctx.font = `900 ${Math.round(23 + pulse * 5)}px sans-serif`;
     ctx.fillStyle = `rgba(255,${Math.round(90 + pulse * 60)},70,${0.75 + pulse * 0.25})`;
-    ctx.fillText("⚠ LAMP DYING", 858, 42);
+    ctx.fillText("⚠ LAMP DYING", VW - 20, 36);
   } else if (state.oil < 24 && state.playing && Math.sin(t * 6) > 0) {
     ctx.textAlign = "right"; ctx.font = "900 21px sans-serif"; ctx.fillStyle = "#ff9a7a";
-    ctx.fillText("LOW OIL", 858, 40);
+    ctx.fillText("LOW OIL", VW - 20, 36);
   }
 }
 
@@ -567,8 +643,8 @@ function drawMinimap(ctx, state) {
   const ox = (W - cell * maze.w) / 2, oy = (H - cell * maze.h) / 2;
   for (let y = 0; y < maze.h; y++) for (let x = 0; x < maze.w; x++) {
     const seen = state.explored.has(`${x},${y}`);
-    if (!seen) { ctx.fillStyle = "rgba(8,20,30,0.96)"; }
-    else ctx.fillStyle = maze.grid[y][x] === WALL ? "#2c4a55" : "#a9c8b4";
+    if (!seen) { ctx.fillStyle = "rgba(16,44,58,0.96)"; }
+    else ctx.fillStyle = maze.grid[y][x] === WALL ? "#3d6b74" : "#cfe3c2";
     ctx.fillRect(ox + x * cell, oy + y * cell, Math.ceil(cell), Math.ceil(cell));
   }
   const dot = (p, color, r = cell * 0.52) => {
@@ -579,7 +655,7 @@ function drawMinimap(ctx, state) {
   for (const f of maze.flasks) if (!f.taken && state.explored.has(`${f.x},${f.y}`)) dot(f, "#ff9a4d", cell * 0.4);
   if (maze.brassKey && !state.keyTaken && state.explored.has(`${maze.brassKey.x},${maze.brassKey.y}`)) dot(maze.brassKey, "#ffe98a", cell * 0.46);
   if (state.explored.has(`${maze.door.x},${maze.door.y}`) && !maze.door.open) dot(maze.door, "#c9a24d", cell * 0.46);
-  for (const b of maze.beasts) if (state.explored.has(`${b.x},${b.y}`)) dot(b, "#b48ce8", cell * 0.46);
+  for (const b of maze.beasts) if (state.explored.has(`${b.x},${b.y}`)) dot(b, "#ff4d4d", cell * 0.5);
   for (const r of maze.relics || []) if (!r.taken && state.explored.has(`${r.x},${r.y}`)) dot(r, "#ffd76e", cell * 0.44);
   if (maze.shortcut && state.explored.has(`${maze.shortcut.x},${maze.shortcut.y}`))
     dot(maze.shortcut, maze.shortcut.open ? "#9fe8d8" : "#c9a24d", cell * 0.44);
@@ -587,7 +663,15 @@ function drawMinimap(ctx, state) {
   const exitSeen = state.explored.has(`${maze.exit.x},${maze.exit.y}`);
   dot(maze.exit, exitSeen ? "#ffcf5e" : "rgba(255,207,94,0.45)", cell * 0.62);
   ctx.fillStyle = "#ffd98f"; ctx.font = "900 11px sans-serif"; ctx.textAlign = "center";
-  ctx.fillText("EXIT", ox + (maze.exit.x + 0.5) * cell, oy + maze.exit.y * cell - 3);
+  ctx.fillText("EXIT", Math.min(W - 20, ox + (maze.exit.x + 0.5) * cell), oy + maze.exit.y * cell - 3);
+  if (state.routeCells && performance.now() < state.routeUntil) {
+    ctx.fillStyle = "#ffd76e";
+    for (const p of state.routeCells) {
+      ctx.beginPath();
+      ctx.arc(ox + (p.x + 0.5) * cell, oy + (p.y + 0.5) * cell, Math.max(1.8, cell * 0.2), 0, 6.283);
+      ctx.fill();
+    }
+  }
   dot(state.player, "#ff7a5c", cell * 0.58);
   ctx.fillStyle = "#ffffff"; ctx.beginPath();
   ctx.arc(ox + (state.player.x + 0.5) * cell, oy + (state.player.y + 0.5) * cell, 2, 0, 6.283); ctx.fill();

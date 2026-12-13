@@ -8,7 +8,7 @@ addEventListener("keydown", (e) => {
   else if (k === "shift") state.hurry = true;
   else if (k === " " || k === "e") { e.preventDefault(); ensureAudio(); echoPing(); }
   else if (k === "r" && state.playing) { startLevel(state.levelIdx, true); showBanner("Restarted — fresh lamp, same maze."); }
-  else if (k === "m") $("muteBtn").textContent = toggleMute() ? "♪ Muted" : "♪ Sound";
+  else if (k === "m") $("muteBtn").querySelector("b").textContent = toggleMute() ? "♪ Muted" : "♪ Sound";
   else if (k === "enter" && !$("overlay").hidden) $("startBtn")?.click();
 });
 addEventListener("keyup", (e) => {
@@ -20,8 +20,8 @@ stage.addEventListener("click", (e) => {
   ensureAudio();
   if (!state.playing) return;
   const rect = stage.getBoundingClientRect(), L = layout(state.maze);
-  const gx = Math.floor(((e.clientX - rect.left) * 880 / rect.width - L.ox) / L.cell);
-  const gy = Math.floor(((e.clientY - rect.top) * 660 / rect.height - L.oy) / L.cell);
+  const gx = Math.floor(((e.clientX - rect.left) * 940 / rect.width - L.ox) / L.cell);
+  const gy = Math.floor(((e.clientY - rect.top) * 680 / rect.height - L.oy) / L.cell);
   if (gx < 0 || gy < 0 || gx >= state.maze.w || gy >= state.maze.h) return;
   if (!state.explored.has(`${gx},${gy}`)) { showBanner("Too dark there — explore it or echo-ping first.", 1600); return; }
   const path = pathForPlayer(state.maze, state.player, { x: gx, y: gy }, state);
@@ -34,7 +34,12 @@ stage.addEventListener("click", (e) => {
     spawnBurst(c.x, c.y, "#bdf3e8", 10, 1.8); spawnRing(c.x, c.y, "#bdf3e8", 52);
   } else showBanner("No lane leads there (yet).", 1400);
 });
-$("startBtn").addEventListener("click", beginRun);
+$("startBtn").addEventListener("click", () => beginRun(0));
 $("pingBtn").addEventListener("click", () => { ensureAudio(); echoPing(); });
 $("restartBtn").addEventListener("click", () => { if (state.playing) { startLevel(state.levelIdx, true); showBanner("Restarted — fresh lamp, same maze."); } });
-$("muteBtn").addEventListener("click", () => { ensureAudio(); $("muteBtn").textContent = toggleMute() ? "♪ Muted" : "♪ Sound"; });
+$("muteBtn").addEventListener("click", () => { ensureAudio(); $("muteBtn").querySelector("b").textContent = toggleMute() ? "♪ Muted" : "♪ Sound"; });
+$("hurryBtn").addEventListener("click", () => {
+  ensureAudio(); state.hurry = !state.hurry;
+  $("hurryBtn").classList.toggle("on", state.hurry);
+  showBanner(state.hurry ? "Hurrying — faster steps, faster oil burn." : "Steady pace — oil conserved.", 1500);
+});

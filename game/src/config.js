@@ -17,7 +17,16 @@ const PALETTE = {
   wallTop: "#5d7d84", wallTopHi: "#7fa0a3", wallSide: "#233f4a", wallDark: "#162c38",
   moss: "#5f9e7a", sand: "#c9b083",
   lamp: "#ffb84d", lampHi: "#ffe29a", coral: "#ff7a5c",
-  mist: "#cfe8e2", ink: "#e8f4ef", beast: "#b48ce8", key: "#ffe98a",
+  mist: "#cfe8e2", ink: "#e8f4ef", beast: "#ff4d4d", key: "#ffe98a",
+};
+// Whole-game counts, shown in the HUD, title card and README so depth reads at a glance:
+// 8 mazes, 24 relics, 16 fog beasts, 48 oil flasks, 49 tide currents.
+const TOTALS = {
+  mazes: LEVELS.length,
+  relics: LEVELS.reduce((n, l) => n + l.relics, 0),
+  beasts: LEVELS.reduce((n, l) => n + l.beasts, 0),
+  flasks: LEVELS.reduce((n, l) => n + l.flasks, 0),
+  currents: LEVELS.reduce((n, l) => n + l.currents, 0),
 };
 const TUNING = {
   walkMs: 148, hurryMs: 96, oilPerStep: 0.19, oilPerSecond: 0.38, hurryOil: 2.3,

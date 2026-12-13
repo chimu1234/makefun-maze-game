@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
 const stage = $("stage"), ctx = stage.getContext("2d");
 const mapCtx = $("minimap").getContext("2d");
 const params = new URLSearchParams(location.search);
-const shotMode = params.get("shot"); // screenshot staging: cover | play | critical | win
+const shotMode = params.get("shot"); // screenshot staging: cover | map | levels | win
 
 const state = {
   levelIdx: 0, level: LEVELS[0], maze: null,
@@ -17,7 +17,8 @@ const state = {
   queue: [], moveAnim: null, held: new Set(), hurry: false,
   pingFx: null, lastPing: 0, shake: 0, hurtFlash: 0, beastTimer: 0, tideTimer: 0,
   totalTime: 0, totalSteps: 0, lowOilWarned: false, finished: false, heartTimer: 0, beastWarnAt: 0,
-  relicsGot: 0, floorTotal: 1, fade: 0, landSquash: 0, hitStop: 0, ngPlus: 0,
+  relicsGot: 0, totalRelics: 0, floorTotal: 1, fade: 0, landSquash: 0, hitStop: 0, ngPlus: 0,
+  routeCells: null, routeUntil: 0, // gold route lit by echo ping
 };
 let bannerTimer = null, lastFrame = performance.now(), hudTick = 0;
 
@@ -54,17 +55,45 @@ function startLevel(idx, keepScore = true) {
   if (state.ngPlus > 0) state.oil = Math.max(46, state.oil - state.ngPlus * 9); // NG+: thinner oil
   $("levelName").textContent = `Level ${idx + 1} · ${state.level.name}`;
   $("levelDots").textContent = LEVELS.map((_, i) => i < idx ? "●" : i === idx ? "◉" : "○").join("");
-  $("objective").textContent =
+  const objectiveEl = $("objective");
+  if (objectiveEl) objectiveEl.textContent =
     `Objective: brass key → copper door → EXIT · ${state.level.modifier}`;
   updateHud(true);
 }
-function beginRun() {
+function beginRun(idx = 0) {
   ensureAudio();
   $("overlay").hidden = true;
   state.playing = true;
   state.ngPlus = 0;
-  startLevel(0, false);
-  showBanner(`Level 1 · ${state.level.name} — ${state.level.modifier}`, 3000);
+  state.totalRelics = 0;
+  startLevel(idx, false);
+  showBanner(`Level ${idx + 1}/${TOTALS.mazes} · ${state.level.name} — ${state.level.modifier}`, 3000);
+}
+// Level select: all 8 mazes with size, modifier, relic and beast counts — depth up front.
+function buildLevelGrid() {
+  const grid = $("levelGrid");
+  if (!grid) return;
+  grid.innerHTML = LEVELS.map((l, i) =>
+    `<button class="levelTile" data-level="${i}"><b>${i + 1}. ${l.name}</b>` +
+    `<span>${l.w}×${l.h} · ✦${l.relics} relics · ${l.beasts} beast${l.beasts === 1 ? "" : "s"}</span>` +
+    `<em>${l.modifier}</em></button>`).join("");
+  grid.querySelectorAll(".levelTile").forEach(btn =>
+    btn.addEventListener("click", () => beginRun(Number(btn.dataset.level))));
+}
+// Gold route to the current objective (key, then door, then EXIT), lit by echo ping.
+function refreshGoldRoute(seconds = 7) {
+  const maze = state.maze;
+  const target = maze.door.open ? maze.exit : state.hasKey ? maze.door : maze.brassKey;
+  let cells = pathForPlayer(maze, state.player, target, state);
+  if (!maze.door.open && !state.hasKey && cells.length) { // show the whole chain: key → door → EXIT
+    const leg2 = pathForPlayer(maze, maze.brassKey, maze.door, { hasKey: true });
+    const leg3 = pathForPlayer(maze, maze.door, maze.exit, { hasKey: true });
+    cells = [...cells, ...leg2.slice(1), ...leg3.slice(1)];
+  } else if (!maze.door.open && state.hasKey && cells.length) {
+    cells = [...cells, ...pathForPlayer(maze, maze.door, maze.exit, { hasKey: true }).slice(1)];
+  }
+  state.routeCells = cells.length > 1 ? cells : null;
+  state.routeUntil = performance.now() + seconds * 1000;
 }
 function exploredFloorPct() {
   let seen = 0;
@@ -119,7 +148,7 @@ function onArrive() {
   checkShortcut();
   for (const r of maze.relics || []) {
     if (!r.taken && r.x === x && r.y === y) {
-      r.taken = true; state.relicsGot++;
+      r.taken = true; state.relicsGot++; state.totalRelics++;
       state.oil = Math.min(100, state.oil + TUNING.relicOil);
       state.score += TUNING.scoreRelic; sfx.relic();
       const c = cellCenterPx(x, y);
@@ -181,9 +210,14 @@ function levelCleared() {
   if (last) {
     card.innerHTML = `<p class="kicker">THE LIGHT BURNS AGAIN</p><h1>You made it!</h1>
       <p class="sub">YOU LIT THE FOG HARBOR</p>
-      <p class="story">Eight mazes crossed in the dark, the bell rings over calm water.<br>
-      Total time <b>${formatTime(state.totalTime)}</b> · Steps <b>${state.totalSteps}</b><br>
-      Score <b>${state.score}</b> · Rank <b>${rankFor(state.score, state.totalSteps, 1345)}</b></p>
+      <p class="story">All ${TOTALS.mazes}/${TOTALS.mazes} mazes crossed in the dark — the bell rings over calm water.</p>
+      <div class="winTiles">
+        <div><label>TOTAL TIME</label><b>${formatTime(state.totalTime)}</b></div>
+        <div><label>TOTAL STEPS</label><b>${state.totalSteps}</b></div>
+        <div><label>RELICS</label><b>${state.totalRelics}/${TOTALS.relics}</b></div>
+        <div><label>SCORE</label><b>${state.score}</b></div>
+      </div>
+      <p class="rankLine">Rank <b>${rankFor(state.score, state.totalSteps, 1345)}</b></p>
       <button id="startBtn">Play again</button>
       <button id="ngBtn">New Game+ ${state.ngPlus + 1} — thinner oil, swifter beasts, +50% score</button>
       <p class="tiny">Try for S rank: fewer steps, more oil left, every relic claimed.</p>`;
@@ -232,6 +266,7 @@ function echoPing() {
   const pingCost = state.level.pingOil ?? TUNING.pingOil; // Sunken Bell modifier
   if (state.oil <= pingCost) return;
   state.lastPing = now; state.oil -= pingCost; sfx.ping();
+  refreshGoldRoute(7); // the echo lights a gold route to the objective
   const fresh = exploreAround(state.player.x, state.player.y, TUNING.pingRadius);
   checkShortcut();
   state.score += fresh * TUNING.scorePingReveal;
@@ -332,23 +367,20 @@ function update(dtMs) {
 }
 function updateHud(force = false) {
   $("timeVal").textContent = formatTime(state.time);
-  $("stepVal").textContent = state.steps;
+  $("stepVal").textContent = `${state.steps} / ${state.level.par}`;
   $("scoreVal").textContent = state.score;
-  $("keyVal").textContent = state.hasKey ? "Yes!" : state.maze?.door.open ? "Door open" : "—";
+  $("keyVal").textContent = state.hasKey ? "KEY ✓" : state.maze?.door.open ? "Door open" : "Find it";
   $("oilPct").textContent = `${Math.ceil(state.oil)}%`;
   $("oilFill").style.width = `${state.oil}%`;
   $("oilFill").style.filter = state.oil < 24 ? "hue-rotate(-24deg) saturate(1.5)" : "";
   $("oilBox").classList.toggle("critical", state.playing && state.oil <= 10);
-  $("oilHint").textContent = state.oil <= 10
-    ? "⚠ The lamp is dying — find oil NOW!"
-    : "Light shrinks as oil burns. Find oil flasks to refill.";
-  const total = state.maze ? state.maze.w * state.maze.h : 1;
-  $("mapPct").textContent = `${Math.round(state.explored.size / total * 100)}% explored`;
+  $("oilHint").textContent = state.oil <= 10 ? "⚠ Lamp dying — find oil NOW!" : "Wrong turns cost oil. Flasks refill the lamp.";
+  $("mapPct").textContent = `${Math.round(exploredFloorPct() * 100)}% charted`;
   const relicLine = $("relicLine");
   if (relicLine && state.maze) {
     const gate = state.maze.shortcut;
     relicLine.textContent =
-      `✦ Relics ${state.relicsGot}/${(state.maze.relics || []).length}` +
+      `✦ Relics ${state.relicsGot}/${(state.maze.relics || []).length} this maze · ${state.totalRelics}/${TOTALS.relics} total` +
       (gate ? (gate.open ? " · Shortcut gate OPEN" :
         ` · Shortcut gate opens at ${Math.round(TUNING.shortcutAt * 100)}% lanes explored`) : "") +
       (state.ngPlus > 0 ? ` · NG+${state.ngPlus}` : "");
@@ -366,25 +398,44 @@ function frame(now) {
 function stageShot(kind) {
   state.frozen = true;
   $("overlay").hidden = true;
-  if (kind === "cover") { startLevel(1, false); advanceAlongSolution(0.42); state.score = 740; state.oil = 82; }
-  else if (kind === "play") { startLevel(0, false); advanceAlongSolution(0.3); state.score = 260; state.oil = 76; }
-  else if (kind === "critical") { // last-10% oil: guttering lamp, heartbeat vignette, alarm gauge
-    startLevel(5, false); advanceAlongSolution(0.52); state.score = 2940; state.oil = 7;
-  }
-  else if (kind === "win") {
-    startLevel(7, false); advanceAlongSolution(0.97); state.score = 4480;
-    state.totalTime = 742; state.totalSteps = 1188; state.playing = true;
+  if (kind === "cover") { // mid-game climax: key held, beast closing, gold route to the lit EXIT
+    startLevel(7, false); advanceAlongSolution(0.8);
+    state.oil = 34; state.totalRelics = 15;
+    refreshGoldRoute(3600);
+  } else if (kind === "map") { // the map filling in: most lanes explored, shortcut open
+    startLevel(3, false); advanceAlongSolution(0.62);
+    for (let y = 1; y < state.maze.h - 1; y += 2)
+      for (let x = 1; x < state.maze.w - 1; x += 3)
+        if ((x * 7 + y * 13) % 4 !== 0) exploreAround(x, y, 1); // most lanes charted, fog still ahead
+    state.oil = 58; state.totalRelics = 7;
+    if (state.maze.shortcut) state.maze.shortcut.open = true;
+    refreshGoldRoute(3600);
+  } else if (kind === "levels") { // level select: 8 mazes, modifiers, counts
+    startLevel(0, false); advanceAlongSolution(0.3);
+    state.oil = 76; refreshGoldRoute(3600);
+    $("overlay").hidden = false;
+  } else if (kind === "win") {
+    startLevel(7, false); advanceAlongSolution(0.97);
+    state.score = 4480; state.totalTime = 742; state.totalSteps = 1188;
+    state.totalRelics = 19; state.oil = 46; state.playing = true;
+    exploreAround(state.maze.exit.x, state.maze.exit.y, 9);
     state.player.x = state.maze.exit.x; state.player.y = state.maze.exit.y;
     state.player.px = state.player.x; state.player.py = state.player.y;
     levelCleared();
+    const c = cellCenterPx(state.maze.exit.x, state.maze.exit.y);
+    spawnBurst(c.x - 90, c.y - 190, "#ffd98f", 34, 3.6);
+    spawnBurst(c.x + 60, c.y - 250, "#9fe8d8", 30, 3.4);
+    updateHud(true);
     return;
   }
   state.playing = true;
   state.fade = 0;
   checkShortcut();
+  if (kind === "map" && state.maze.shortcut) state.maze.shortcut.open = true;
   $("banner").hidden = true; // staging: no banner over the scene title
   particles.length = 0; floaters.length = 0; rings.length = 0;
-  echoPingVisualOnly();
+  exploreAround(state.player.x, state.player.y, TUNING.pingRadius);
+  refreshGoldRoute(3600);
   updateHud(true);
 }
 function advanceAlongSolution(fraction) {
@@ -405,11 +456,14 @@ function advanceAlongSolution(fraction) {
   state.player.x = pos.x; state.player.y = pos.y; state.player.px = pos.x; state.player.py = pos.y;
   state.player.face = route[at + 1].x >= pos.x ? 1 : -1;
   state.steps = at + Math.floor(at * 0.22); state.time = at * 1.35;
+  state.score = state.levelIdx * 640 + state.maze.flasks.filter(f => f.taken).length * TUNING.scoreFlask +
+    state.relicsGot * TUNING.scoreRelic + (at >= keyPath.length - 1 ? TUNING.scoreKey : 0) +
+    Math.round(state.explored.size * 0.6);
   const passedKey = at >= keyPath.length - 1, passedDoor = at >= keyPath.length + doorPath.length - 2;
   state.keyTaken = passedKey; state.hasKey = passedKey && !passedDoor;
   if (passedDoor) maze.door.open = true;
   maze.beasts.forEach((beast, i) => { // park beasts in view, mid-hunt behind the keeper
-    const near = route[Math.max(0, at - 7 - i * 6)];
+    const near = route[Math.max(0, at - 14 - i * 11)];
     beast.x = near.x; beast.y = near.y; beast.px = near.x; beast.py = near.y;
     exploreAround(near.x, near.y, 2);
   });
@@ -421,6 +475,7 @@ function echoPingVisualOnly() {
   spawnBurst(c.x, c.y, "#ffb84d", 14, 2.2);
 }
 
+buildLevelGrid();
 startLevel(0, false);
 if (shotMode) stageShot(shotMode);
 requestAnimationFrame(frame);
