@@ -7,8 +7,14 @@ addEventListener("keydown", (e) => {
   if (KEY_DIRS[k]) { e.preventDefault(); ensureAudio(); state.held.add(KEY_DIRS[k]); state.queue = []; }
   else if (k === "shift") state.hurry = true;
   else if (k === " " || k === "e") { e.preventDefault(); ensureAudio(); echoPing(); }
-  else if (k === "r" && state.playing) { startLevel(state.levelIdx, true); showBanner("Restarted — fresh lamp, same maze."); }
-  else if (k === "m") $("muteBtn").querySelector("b").textContent = toggleMute() ? "♪ Muted" : "♪ Sound";
+  else if (k === "f") { ensureAudio(); useFlare(); }
+  else if (k === "c") { ensureAudio(); useChalk(); }
+  else if (k === "q") { ensureAudio(); toggleFocus(); }
+  else if (k === "g") { ensureAudio(); useReserve(); }
+  else if (k === "v") { ensureAudio(); useWard(); }
+  else if (["1", "2", "3"].includes(k) && state.pendingShrine) { ensureAudio(); chooseShrine(Number(k)); }
+  else if (k === "r" && state.playing) restartLevel();
+  else if (k === "m") $("muteBtn").querySelector("b").textContent = toggleMute() ? "✕♪" : "♪";
   else if (k === "enter" && !$("overlay").hidden) $("startBtn")?.click();
 });
 addEventListener("keyup", (e) => {
@@ -36,8 +42,15 @@ stage.addEventListener("click", (e) => {
 });
 $("startBtn").addEventListener("click", () => beginRun(0));
 $("pingBtn").addEventListener("click", () => { ensureAudio(); echoPing(); });
-$("restartBtn").addEventListener("click", () => { if (state.playing) { startLevel(state.levelIdx, true); showBanner("Restarted — fresh lamp, same maze."); } });
-$("muteBtn").addEventListener("click", () => { ensureAudio(); $("muteBtn").querySelector("b").textContent = toggleMute() ? "♪ Muted" : "♪ Sound"; });
+$("restartBtn").addEventListener("click", () => { if (state.playing) restartLevel(); });
+$("flareBtn").addEventListener("click", () => { ensureAudio(); useFlare(); });
+$("chalkBtn").addEventListener("click", () => { ensureAudio(); useChalk(); });
+$("focusBtn").addEventListener("click", () => { ensureAudio(); toggleFocus(); });
+$("reserveBtn").addEventListener("click", () => { ensureAudio(); useReserve(); });
+$("wardBtn").addEventListener("click", () => { ensureAudio(); useWard(); });
+$("dailyBtn")?.addEventListener("click", () => beginDaily());
+$("endlessBtn")?.addEventListener("click", () => beginEndless(1));
+$("muteBtn").addEventListener("click", () => { ensureAudio(); $("muteBtn").querySelector("b").textContent = toggleMute() ? "✕♪" : "♪"; });
 $("hurryBtn").addEventListener("click", () => {
   ensureAudio(); state.hurry = !state.hurry;
   $("hurryBtn").classList.toggle("on", state.hurry);

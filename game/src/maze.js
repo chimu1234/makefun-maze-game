@@ -1,6 +1,9 @@
 "use strict";
 // maze.js — seeded maze generation with guaranteed solvability, plus BFS pathfinding.
-// Places key/door/flasks/currents/tide gate/beasts, plus v5 relics and the shortcut gate.
+// Places key/door/flasks/currents/tide gate/beasts, relics and the shortcut gate.
+// Placement fallbacks guarantee the configured counts are really placed for ANY seed
+// (campaign, daily or endless), so the counts on the title card are never a promise
+// the generator quietly breaks on an unlucky seed.
 // Recursive-backtracker carving, then braiding (extra loops) so wrong turns cost oil, not the run.
 
 const WALL = 1, FLOOR = 0;
@@ -53,15 +56,18 @@ function generateMaze(level) {
     || take(p => preDoor.has(keyOf(p.x, p.y)));
   const flasks = [];
   for (let i = 0; i < level.flasks; i++) {
-    const spot = take(p => p.d > 6 && flasks.every(f => Math.abs(f.x - p.x) + Math.abs(f.y - p.y) > 5));
+    const spot = take(p => p.d > 6 && flasks.every(f => Math.abs(f.x - p.x) + Math.abs(f.y - p.y) > 5))
+      || take(p => p.d > 3) || take(() => true);
     if (spot) flasks.push({ ...spot, taken: false, bob: rng() * 6.28 });
   }
   // Tide currents: one-way pushes placed on straight corridor cells.
   const currents = [];
   for (let i = 0; i < level.currents; i++) {
-    const spot = take(p => DIRS.some(d => grid[p.y + d.y]?.[p.x + d.x] === FLOOR && grid[p.y - d.y]?.[p.x - d.x] === FLOOR));
+    const spot = take(p => DIRS.some(d => grid[p.y + d.y]?.[p.x + d.x] === FLOOR && grid[p.y - d.y]?.[p.x - d.x] === FLOOR))
+      || take(p => DIRS.some(d => grid[p.y + d.y]?.[p.x + d.x] === FLOOR));
     if (!spot) break;
-    const dir = DIRS.find(d => grid[spot.y + d.y]?.[spot.x + d.x] === FLOOR && grid[spot.y - d.y]?.[spot.x - d.x] === FLOOR);
+    const dir = DIRS.find(d => grid[spot.y + d.y]?.[spot.x + d.x] === FLOOR && grid[spot.y - d.y]?.[spot.x - d.x] === FLOOR)
+      || DIRS.find(d => grid[spot.y + d.y]?.[spot.x + d.x] === FLOOR);
     currents.push({ ...spot, dir });
   }
   // Tide gate: a shifting wall on a loop cell, opening and closing with the tide.
@@ -74,7 +80,8 @@ function generateMaze(level) {
   const relics = [];
   for (let i = 0; i < (level.relics || 0); i++) {
     const spot = take(p => p.d > solution.length * 0.45 &&
-      relics.every(r => Math.abs(r.x - p.x) + Math.abs(r.y - p.y) > 8));
+      relics.every(r => Math.abs(r.x - p.x) + Math.abs(r.y - p.y) > 8))
+      || take(p => p.d > solution.length * 0.3) || take(() => true);
     if (spot) relics.push({ ...spot, taken: false, bob: rng() * 6.28 });
   }
   // Shortcut gate: a chained wall between two lanes that are neighbours on the map but
@@ -92,12 +99,32 @@ function generateMaze(level) {
       if (gain > bestGain) { bestGain = gain; shortcut = { x, y, open: false, gain }; }
     }
   }
+  // Mirror portals: paired swirling gates. Step in one, step out its twin — a real
+  // shortcut (or a trap into beast country). Pairs are placed far apart on purpose.
+  const portals = [];
+  for (let i = 0; i < (level.portals || 0); i++) {
+    const a = take(p => p.d > solution.length * 0.25) || take(() => true);
+    const b = a && (take(p => Math.abs(p.x - a.x) + Math.abs(p.y - a.y) > (w + h) / 3) || take(() => true));
+    if (a && b) portals.push({ a: { ...a }, b: { ...b }, hue: i });
+  }
+  // Shrines: stone altars offering a choice of blessing (oil / glory / ward, main.js).
+  const shrines = [];
+  for (let i = 0; i < (level.shrines || 0); i++) {
+    const spot = take(p => p.d > solution.length * 0.3) || take(() => true);
+    if (spot) shrines.push({ ...spot, used: false, bob: rng() * 6.28 });
+  }
+  // Beast dens: burrows that hatch a fresh fog beast while you linger (main.js timer).
+  const dens = [];
+  for (let i = 0; i < (level.dens || 0); i++) {
+    const spot = take(p => p.d > solution.length * 0.5) || take(() => true);
+    if (spot) dens.push({ ...spot, hatched: 0, phase: rng() * 6.28 });
+  }
   const beasts = [];
   for (let i = 0; i < level.beasts; i++) {
-    const spot = take(p => p.d > solution.length * 0.55);
-    if (spot) beasts.push({ x: spot.x, y: spot.y, px: spot.x, py: spot.y, home: { ...spot }, phase: rng() * 6.28 });
+    const spot = take(p => p.d > solution.length * 0.55) || take(p => p.d > solution.length * 0.35) || take(() => true);
+    if (spot) beasts.push({ x: spot.x, y: spot.y, px: spot.x, py: spot.y, home: { ...spot }, phase: rng() * 6.28, stunnedUntil: 0 });
   }
-  return { grid, w, h, start, exit, solution, door: { ...doorAt, open: false }, brassKey, flasks, currents, tideGate, beasts, relics, shortcut };
+  return { grid, w, h, start, exit, solution, door: { ...doorAt, open: false }, brassKey, flasks, currents, tideGate, beasts, relics, shortcut, portals, shrines, dens };
 }
 
 function isOpen(maze, x, y, state) {

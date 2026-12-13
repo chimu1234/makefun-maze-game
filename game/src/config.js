@@ -1,15 +1,110 @@
 "use strict";
-// config.js — levels (with per-level modifiers), palette and tuning. One job: the numbers.
-// Loaded first; every other file reads these constants. Classic script, no modules (file://).
-const LEVELS = [
-  { name: "Mist over the Pier", en: "Mist over the Pier", w: 31, h: 21, seed: 1201, oil: 84, flasks: 4, beasts: 0, currents: 0, tideGate: false, par: 150, relics: 2, modifier: "Calm pier — learn the lamp" },
-  { name: "Tidewater Lane", en: "Tidewater Lane", w: 33, h: 23, seed: 2407, oil: 82, flasks: 5, beasts: 1, currents: 4, tideGate: false, par: 115, relics: 2, modifier: "The first fog beast stirs" },
-  { name: "Wreck Cove", en: "Wreck Cove", w: 35, h: 23, seed: 3611, oil: 80, flasks: 5, beasts: 1, currents: 5, tideGate: true, par: 130, relics: 3, modifier: "The tide gate wakes" },
-  { name: "Lantern Steps", en: "Lantern Steps", w: 37, h: 25, seed: 4421, oil: 78, flasks: 6, beasts: 2, currents: 6, tideGate: true, par: 150, relics: 3, modifier: "Twin beasts on the steps" },
-  { name: "The Fog Beast's Nest", en: "The Fog Beast's Nest", w: 39, h: 27, seed: 4813, oil: 76, flasks: 6, beasts: 2, currents: 7, tideGate: true, par: 170, relics: 3, modifier: "The nest — beasts hunt farther", chase: 16 },
-  { name: "Sunken Bell Yard", en: "Sunken Bell Yard", w: 41, h: 27, seed: 5429, oil: 74, flasks: 7, beasts: 3, currents: 8, tideGate: true, par: 190, relics: 3, modifier: "Sunken bell — echoes cost less oil", pingOil: 3 },
-  { name: "Blackwater Reach", en: "Blackwater Reach", w: 43, h: 29, seed: 6029, oil: 72, flasks: 7, beasts: 3, currents: 9, tideGate: true, par: 215, relics: 4, modifier: "Blackwater — oil burns faster", drainMul: 1.18 },
-  { name: "Heart of the Lighthouse", en: "Heart of the Lighthouse", w: 45, h: 31, seed: 7247, oil: 70, flasks: 8, beasts: 4, currents: 10, tideGate: true, par: 240, relics: 4, modifier: "The heart — beasts run swift", beastMs: 322 },
+// config.js — 124 seeded mazes in 8 acts (with per-level modifiers), the 8 keeper tools,
+// palette and tuning. One job: the numbers. Loaded first; every other file reads these
+// constants. Classic script, no modules (file://).
+const ACTS = ["Act I · The Pier", "Act II · Wreckwater", "Act III · Sunken Bell", "Act IV · Heart of Fog",
+  "Act V · Mirror Shoals", "Act VI · Shrine Reefs", "Act VII · Beastwater", "Act VIII · Last Light"];
+const HAND_LEVELS = [
+  // Act I · The Pier — learn the lamp, meet the first beast and the tide gate.
+  { act: 0, name: "Mist over the Pier", w: 31, h: 21, seed: 1201, oil: 84, flasks: 4, beasts: 0, currents: 0, tideGate: false, par: 155, relics: 2, modifier: "Calm pier — learn the lamp" },
+  { act: 0, name: "Tidewater Lane", w: 33, h: 23, seed: 2407, oil: 82, flasks: 5, beasts: 1, currents: 4, tideGate: false, par: 345, relics: 2, modifier: "The first fog beast stirs" },
+  { act: 0, name: "Gullwing Alley", w: 29, h: 21, seed: 3109, oil: 84, flasks: 4, beasts: 1, currents: 3, tideGate: false, par: 115, relics: 2, modifier: "Narrow lanes — chalk-mark your turns" },
+  { act: 0, name: "Wreck Cove", w: 35, h: 23, seed: 3611, oil: 80, flasks: 5, beasts: 1, currents: 5, tideGate: true, par: 210, relics: 3, modifier: "The tide gate wakes" },
+  { act: 0, name: "Lantern Steps", w: 37, h: 25, seed: 4421, oil: 78, flasks: 6, beasts: 2, currents: 6, tideGate: true, par: 200, relics: 3, modifier: "Twin beasts on the steps" },
+  { act: 0, name: "Pierhead Bell", w: 33, h: 25, seed: 5123, oil: 80, flasks: 5, beasts: 2, currents: 6, tideGate: true, par: 185, relics: 3, modifier: "Pierhead bell — echoes cost less oil", pingOil: 3 },
+  // Act II · Wreckwater — currents, wider hunts, the nest.
+  { act: 1, name: "Cargo Hulk", w: 39, h: 25, seed: 6101, oil: 78, flasks: 6, beasts: 2, currents: 7, tideGate: true, par: 145, relics: 3, modifier: "Cargo hulk — ride the currents" },
+  { act: 1, name: "Drowned Market", w: 37, h: 27, seed: 7027, oil: 76, flasks: 6, beasts: 2, currents: 8, tideGate: true, par: 215, relics: 3, modifier: "Drowned market — oil burns faster", drainMul: 1.1 },
+  { act: 1, name: "Ropewalk Deep", w: 41, h: 27, seed: 8111, oil: 76, flasks: 7, beasts: 3, currents: 8, tideGate: true, par: 185, relics: 3, modifier: "Ropewalk — beasts hunt farther", chase: 15 },
+  { act: 1, name: "Keelbreaker Yard", w: 35, h: 25, seed: 9029, oil: 78, flasks: 6, beasts: 3, currents: 9, tideGate: true, par: 200, relics: 3, modifier: "Keelbreaker — beasts run swift", beastMs: 340 },
+  { act: 1, name: "Shattered Quay", w: 43, h: 27, seed: 10007, oil: 74, flasks: 7, beasts: 3, currents: 9, tideGate: true, par: 270, relics: 4, modifier: "Shattered quay — echoes cost less", pingOil: 3 },
+  { act: 1, name: "The Fog Beast's Nest", w: 39, h: 27, seed: 4813, oil: 74, flasks: 6, beasts: 3, currents: 8, tideGate: true, par: 195, relics: 3, modifier: "The nest — beasts hunt farther", chase: 16 },
+  // Act III · Sunken Bell — cheap echoes, fast oil, long hunts.
+  { act: 2, name: "Bellfoundry Lane", w: 41, h: 29, seed: 11027, oil: 74, flasks: 7, beasts: 3, currents: 10, tideGate: true, par: 290, relics: 3, modifier: "Bellfoundry — ten tide currents" },
+  { act: 2, name: "Choir of Buoys", w: 37, h: 27, seed: 12007, oil: 76, flasks: 7, beasts: 3, currents: 8, tideGate: true, par: 235, relics: 4, modifier: "Buoy choir — echoes almost free", pingOil: 2 },
+  { act: 2, name: "Glasswater Vault", w: 45, h: 29, seed: 13001, oil: 72, flasks: 8, beasts: 4, currents: 10, tideGate: true, par: 245, relics: 4, modifier: "Glasswater — oil burns faster", drainMul: 1.12 },
+  { act: 2, name: "Sunken Bell Yard", w: 41, h: 27, seed: 5429, oil: 74, flasks: 7, beasts: 3, currents: 8, tideGate: true, par: 200, relics: 3, modifier: "Sunken bell — echoes cost less oil", pingOil: 3 },
+  { act: 2, name: "Anchor Graveyard", w: 43, h: 31, seed: 14009, oil: 72, flasks: 8, beasts: 4, currents: 11, tideGate: true, par: 240, relics: 4, portals: 2, shrines: 1, dens: 1, modifier: "Anchor graves — beasts hunt far", chase: 16 },
+  { act: 2, name: "Tolling Deep", w: 39, h: 29, seed: 15013, oil: 74, flasks: 7, beasts: 4, currents: 10, tideGate: true, par: 190, relics: 3, modifier: "Tolling deep — beasts run swift", beastMs: 330 },
+  // Act IV · Heart of Fog — the biggest mazes, five beasts, the lighthouse heart.
+  { act: 3, name: "Blackwater Reach", w: 43, h: 29, seed: 6029, oil: 72, flasks: 7, beasts: 4, currents: 9, tideGate: true, par: 270, relics: 4, modifier: "Blackwater — oil burns faster", drainMul: 1.18 },
+  { act: 3, name: "Widow's Lantern", w: 45, h: 31, seed: 16001, oil: 70, flasks: 8, beasts: 4, currents: 11, tideGate: true, par: 270, relics: 4, modifier: "Widow's lantern — four hunters" },
+  { act: 3, name: "The Drowned Stair", w: 41, h: 31, seed: 17011, oil: 72, flasks: 8, beasts: 5, currents: 11, tideGate: true, par: 195, relics: 4, modifier: "Drowned stair — beasts hunt farthest", chase: 17 },
+  { act: 3, name: "Moonless Channel", w: 47, h: 31, seed: 18013, oil: 70, flasks: 9, beasts: 5, currents: 12, tideGate: true, par: 295, relics: 4, modifier: "Moonless — oil burns faster", drainMul: 1.15 },
+  { act: 3, name: "Keeper's Trial", w: 45, h: 33, seed: 19009, oil: 70, flasks: 9, beasts: 5, currents: 12, tideGate: true, par: 450, relics: 5, modifier: "Keeper's trial — beasts run swiftest", beastMs: 320 },
+  { act: 3, name: "Heart of the Lighthouse", w: 49, h: 33, seed: 7247, oil: 70, flasks: 9, beasts: 5, currents: 12, tideGate: true, par: 310, relics: 5, modifier: "The heart — five swift hunters", beastMs: 322, chase: 17 },
+];
+// Acts V-VIII: 100 more seeded mazes (25 per act), generated from act templates so every
+// one is a real, distinct, solvable level with escalating size, beasts, currents and the
+// three new mechanics: mirror portals, shrine choices and beast dens. Names are built
+// from harbor word-lists (unique per level); seeds are fixed, so the 124-maze campaign is
+// identical for every keeper. Hand levels above also gain the new mechanics gradually:
+// shrines from level 5, mirror portals from level 9, beast dens from level 13.
+HAND_LEVELS.forEach((l, i) => {
+  l.shrines = i >= 4 ? 1 : 0;
+  l.portals = i >= 8 ? 1 : 0;      // portal pairs
+  l.dens = i >= 12 ? 1 : 0;
+});
+const NAME_A = ["Mirror", "Shrine", "Beast", "Lantern", "Tide", "Fog", "Bell", "Anchor", "Moon", "Salt",
+  "Copper", "Glass", "Ember", "Harbor", "Wreck", "Gull", "Keel", "Rope", "Storm", "Pearl",
+  "Coral", "Drowned", "Silent", "Golden", "Iron"];
+const NAME_B = ["Shoal", "Reef", "Channel", "Stair", "Vault", "Yard", "Lane", "Gate", "Deep", "Steps",
+  "Market", "Cove", "Alley", "Reach", "Hollow", "Spire", "Basin", "Causeway", "Watch", "Garden"];
+const MODS = [
+  { modifier: "Mirror portals hum — step in, step out elsewhere" },
+  { modifier: "Shrine choices — oil, glory or a ward", pingOil: 3 },
+  { modifier: "Beast dens stir — do not linger", chase: 15 },
+  { modifier: "Oil burns faster here", drainMul: 1.12 },
+  { modifier: "Beasts run swift", beastMs: 332 },
+  { modifier: "Echoes cost less oil", pingOil: 2 },
+  { modifier: "Beasts hunt far", chase: 17 },
+  { modifier: "Twin currents twist the lanes" },
+];
+function generatedLevels() {
+  const out = [];
+  for (let act = 4; act < 8; act++) {
+    for (let i = 0; i < 25; i++) {
+      const n = (act - 4) * 25 + i;                 // 0..99
+      const tier = act - 4 + i / 25;                // 0..~4 escalation
+      const w = 35 + ((n * 7) % 8) * 2 + Math.min(6, Math.floor(tier) * 2);   // 35..55 odd
+      const h = 23 + ((n * 5) % 6) * 2 + Math.min(6, Math.floor(tier) * 2);   // 23..39 odd
+      const mod = MODS[n % MODS.length];
+      out.push({
+        act, name: `${NAME_A[n % 25]} ${NAME_B[Math.floor(n / 25) + (n % 5) * 4]}`,
+        w: w % 2 ? w : w + 1, h: h % 2 ? h : h + 1,
+        seed: 30000 + n * 7919 + act * 104729,
+        oil: Math.max(64, 78 - Math.floor(tier * 3)),
+        flasks: 6 + Math.floor(tier) + (n % 3),
+        beasts: Math.min(6, 2 + Math.floor(tier) + (n % 2)),
+        currents: 7 + Math.floor(tier * 1.5) + (n % 4),
+        tideGate: true, relics: 3 + (n % 3),
+        portals: 1 + (n % 3),                       // 1-3 mirror portal pairs
+        shrines: 1 + (n % 2),                       // 1-2 shrine choices
+        dens: Math.min(3, Math.floor(tier) + (n % 2)), // 0-3 beast dens
+        par: Math.round((w * h) / 4.6),
+        ...mod,
+      });
+    }
+  }
+  // Finale: level 124 is the biggest, densest maze of the campaign.
+  Object.assign(out[99], { name: "Last Light of the Fog Harbor", w: 55, h: 39, oil: 66,
+    flasks: 11, beasts: 6, currents: 15, relics: 6, portals: 3, shrines: 2, dens: 3,
+    par: 470, modifier: "The last light — every fog trick at once", beastMs: 318, chase: 17 });
+  return out;
+}
+const LEVELS = [...HAND_LEVELS, ...generatedLevels()]; // 24 + 100 = 124 mazes
+// The 8 keeper tools. Every one has a real, coded effect in main.js (see useTool there):
+// echo route, hurry, flare stun+reveal, chalk breadcrumbs, focus beam, reserve oil,
+// salt ward, restart. TOTALS.tools counts this list, so the claim can never drift.
+const TOOLS = [
+  { id: "ping", name: "Echo ping", key: "Space", effect: "gold route + reveal, costs oil" },
+  { id: "hurry", name: "Hurry", key: "Shift", effect: "faster steps, faster oil burn" },
+  { id: "flare", name: "Flare", key: "F", effect: "wide reveal, stuns beasts 4s" },
+  { id: "chalk", name: "Chalk mark", key: "C", effect: "breadcrumb on this lane" },
+  { id: "focus", name: "Focus beam", key: "Q", effect: "wider light, faster oil burn" },
+  { id: "reserve", name: "Reserve flask", key: "G", effect: "+18 oil, 2 per maze" },
+  { id: "ward", name: "Salt ward", key: "V", effect: "beasts flee, no drain 6s" },
+  { id: "restart", name: "Restart", key: "R", effect: "fresh lamp, same maze" },
 ];
 const PALETTE = {
   deep: "#071c2a", water: "#0d3348", waterHi: "#17506b",
@@ -19,14 +114,21 @@ const PALETTE = {
   lamp: "#ffb84d", lampHi: "#ffe29a", coral: "#ff7a5c",
   mist: "#cfe8e2", ink: "#e8f4ef", beast: "#ff4d4d", key: "#ffe98a",
 };
-// Whole-game counts, shown in the HUD, title card and README so depth reads at a glance:
-// 8 mazes, 24 relics, 16 fog beasts, 48 oil flasks, 49 tide currents.
+// Whole-game counts, derived from the data above and shown in the HUD, title card and
+// README so depth reads at a glance. maze.js placement fallbacks guarantee every one of
+// these is really placed in its maze (verified by the seed sweep over all 124 levels).
 const TOTALS = {
   mazes: LEVELS.length,
+  acts: ACTS.length,
+  tools: TOOLS.length,
   relics: LEVELS.reduce((n, l) => n + l.relics, 0),
   beasts: LEVELS.reduce((n, l) => n + l.beasts, 0),
   flasks: LEVELS.reduce((n, l) => n + l.flasks, 0),
   currents: LEVELS.reduce((n, l) => n + l.currents, 0),
+  portals: LEVELS.reduce((n, l) => n + (l.portals || 0), 0),
+  shrines: LEVELS.reduce((n, l) => n + (l.shrines || 0), 0),
+  dens: LEVELS.reduce((n, l) => n + (l.dens || 0), 0),
+  par: LEVELS.reduce((n, l) => n + l.par, 0),
 };
 const TUNING = {
   walkMs: 148, hurryMs: 96, oilPerStep: 0.19, oilPerSecond: 0.38, hurryOil: 2.3,
@@ -34,6 +136,11 @@ const TUNING = {
   beastStepMs: 380, beastDrain: 15, tideGateMs: 5200,
   scoreFlask: 60, scoreKey: 120, scorePingReveal: 2, scoreLevel: 500,
   scoreRelic: 250, relicOil: 6, shortcutAt: 0.30, // shortcut gate opens at 30% of lanes explored
+  // The new tools (v9): each number below is spent/earned exactly as the hotbar says.
+  flareOil: 8, flareRadius: 9, flareStunMs: 4000, flareCooldownMs: 9000,
+  chalkMax: 40, focusDrainMul: 1.6, focusLightCells: 1.7,
+  reserveCharges: 2, reserveOil: 18,
+  wardOil: 6, wardMs: 6000, wardCooldownMs: 12000,
 };
 // Deterministic seeded RNG (mulberry32) so every level is the same fair maze for every player.
 function makeRng(seed) {
@@ -45,13 +152,41 @@ function makeRng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+// Daily seed: one shared maze per calendar day, derived only from the date (YYYY-MM-DD),
+// so every keeper who plays today walks the identical fog. Shown on the title card.
+function dailyLevel(date = new Date()) {
+  const stamp = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  let seed = 2166136261;
+  for (const ch of stamp) { seed ^= ch.charCodeAt(0); seed = Math.imul(seed, 16777619); }
+  return {
+    act: -1, name: `Daily Fog ${stamp}`, dailyStamp: stamp, w: 41, h: 29,
+    seed: seed >>> 0, oil: 76, flasks: 7, beasts: 3, currents: 9, tideGate: true,
+    par: 240, relics: 4, portals: 2, shrines: 1, dens: 1, modifier: `Daily seed ${stamp} — same fog for every keeper today`,
+  };
+}
+// Endless fog: depth d generates a fresh seeded maze; size, beasts and currents scale
+// with depth and cap where the lanes stay readable (49x33, cell >= 16px on stage).
+function endlessLevel(depth, baseSeed = 987654321) {
+  const w = Math.min(49, 33 + depth * 2), h = Math.min(33, 23 + depth);
+  return {
+    act: -1, name: `Endless Fog · Depth ${depth}`, depth,
+    w: w % 2 ? w : w + 1, h: h % 2 ? h : h + 1,
+    seed: (baseSeed + depth * 2654435761) >>> 0,
+    oil: Math.max(62, 80 - depth), flasks: Math.min(10, 5 + Math.ceil(depth / 2)),
+    beasts: Math.min(6, 1 + Math.ceil(depth / 2)), currents: Math.min(14, 4 + depth),
+    tideGate: depth >= 2, par: 150 + depth * 18, relics: Math.min(6, 2 + Math.ceil(depth / 2)),
+    portals: Math.min(3, 1 + Math.floor(depth / 3)), shrines: 1, dens: Math.min(3, Math.floor(depth / 2)),
+    modifier: `Endless depth ${depth} — clear it and the fog deepens`,
+    beastMs: Math.max(300, 380 - depth * 8), chase: Math.min(18, 12 + depth),
+  };
+}
 function formatTime(seconds) {
   const m = Math.floor(seconds / 60), s = seconds - m * 60;
   return `${String(m).padStart(2, "0")}:${s.toFixed(1).padStart(4, "0")}`;
 }
 function rankFor(score, steps, par) {
-  if (score >= 5200 && steps <= par * 1.6) return "S · Keeper of the Light";
-  if (score >= 4200) return "A · Mistbreaker";
-  if (score >= 3000) return "B · Harbor Warden";
+  if (score >= 105000 && steps <= par * 1.35) return "S · Keeper of the Light";
+  if (score >= 80000) return "A · Mistbreaker";
+  if (score >= 52000) return "B · Harbor Warden";
   return "C · Shell Gatherer";
 }

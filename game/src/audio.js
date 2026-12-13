@@ -172,6 +172,31 @@ const sfx = {
     tone(110, 0.7, "sawtooth", 0.07, 73, 0.15); noiseBurst(0.65, 0.08, 420, 0.15);
     tone(523, 0.5, "sine", 0.1, null, 0.62); tone(784, 0.55, "sine", 0.09, null, 0.74);
   },
+  flare() { // flare pistol: pop, rising whistle, bright crackle as it blooms
+    noiseBurst(0.09, 0.14, 1800); tone(660, 0.55, "sine", 0.1, 1980, 0.05);
+    noiseBurst(0.7, 0.07, 6500, 0.32); tone(1568, 0.8, "triangle", 0.07, 1175, 0.36);
+  },
+  chalk() { noiseBurst(0.06, 0.05, 3200); noiseBurst(0.05, 0.04, 2600, 0.07); }, // chalk squeak-scratch
+  focus(on) { tone(on ? 523 : 784, 0.22, "triangle", 0.09, on ? 784 : 523); }, // beam widens / narrows
+  reserve() { // reserve flask glug + warm refill chime
+    tone(280, 0.14, "sine", 0.12, 170); tone(340, 0.14, "sine", 0.12, 210, 0.15);
+    tone(880, 0.4, "sine", 0.11, null, 0.34);
+  },
+  ward() { // salt scattered in a ring: hiss, then a low protective hum
+    noiseBurst(0.5, 0.08, 5200); tone(196, 0.9, "sine", 0.11, 196, 0.08);
+    tone(294, 0.9, "sine", 0.06, 294, 0.08); tone(784, 0.5, "triangle", 0.07, null, 0.2);
+  },
+  portal() { // mirror portal: rising glassy sweep, then a soft landing chime
+    tone(523, 0.5, "sine", 0.1, 1568); tone(784, 0.5, "triangle", 0.07, 2093, 0.06);
+    noiseBurst(0.4, 0.05, 7000, 0.05); tone(1319, 0.45, "sine", 0.1, null, 0.42);
+  },
+  shrine() { // shrine blessing: low bell under a warm major arpeggio
+    if (actx) bellTone(392, 0.1, 0.05);
+    [523, 659, 784].forEach((f, i) => tone(f, 0.6, "triangle", 0.11, null, 0.08 + i * 0.11));
+  },
+  den() { // something hatches in the dark: wet crackle + warning growl
+    noiseBurst(0.3, 0.1, 900); tone(147, 0.7, "sawtooth", 0.09, 82, 0.12); noiseBurst(0.45, 0.07, 500, 0.15);
+  },
   tideGate() { tone(147, 0.5, "triangle", 0.1, 98); noiseBurst(0.45, 0.06, 500); tone(220, 0.4, "sine", 0.05, 165, 0.12); },
   lowOil() { tone(740, 0.18, "square", 0.045); tone(740, 0.18, "square", 0.045, null, 0.22); },
   heartbeat(intensity = 0.5, tickDelay = 0.45) { // lub-dub + a ticking clock between beats
