@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fog Harbor Lighthouse — 124 fog mazes, 8 acts, 483 relics, 217 mirror portals, 8 tools</title>
+<title>Fog Harbor Lighthouse — 124 floors, 8 acts, 483 relics, 217 mirror portals, 8 tools</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,36 +15,70 @@
       <div class="card">
         <p class="kicker">FOG HARBOR</p>
         <h1>Fog Harbor Lighthouse</h1>
-        <p class="sub">124 MAZES · 8 ACTS · 8 KEEPER TOOLS · PORTALS · SHRINES · DENS · DAILY · ENDLESS</p>
+        <p class="sub">124 FLOORS · 8 ACTS · 8 KEEPER TOOLS · PORTALS · SHRINES · DENS · DAILY · ENDLESS</p>
         <p class="story">The harbor bell has gone quiet and the mist is eating the lanes.
-        Carry your lamp through <b>124 seeded fog mazes in 8 acts</b> (29×21 up to 55×39), claim
-        <b>483 golden relics</b>, dodge <b>472 fog beasts</b> and <b>199 beast dens</b>, ride
+        Carry your lamp through <b>124 floors of fog mazes in 8 acts</b> — <b>Acts I-IV hold 6 hand-built floors each (24)</b>, <b>Acts V-VIII hold 25 seeded floors each (100)</b> — descend floor by floor (29×21 up to 55×39, zoom camera follows your lamp), claim
+        <b>483 golden relics</b>, dodge <b>536 fog beasts</b> and <b>199 beast dens</b>, ride
         <b>1,295 tide currents</b>, step through <b>217 mirror portals</b>, choose blessings at
         <b>170 shrines</b>, gather <b>1,012 oil flasks</b> — and reach the lighthouse door
         before your light dies. Every run is timed and step-counted against par.</p>
         <ul class="how">
-          <li><b>WASD / Arrows</b> walk · <b>Click</b> a lane to pathfind · <b>Space</b> echo ping (gold route)</li>
+          <li><b>WASD / Arrows</b> walk · <b>Click</b> a lane to pathfind · <b>Space</b> echo ping (gold route) · <b>Z / wheel</b> zoom camera</li>
           <li><b>F</b> flare stuns beasts · <b>C</b> chalk mark · <b>Q</b> focus beam · <b>G</b> reserve oil · <b>V</b> salt ward · <b>Shift</b> hurry</li>
-          <li><b>◐ Mirror portals</b> fold the maze · <b>⛩ Shrines</b> press <b>1/2/3</b> to choose · <b>Beast dens</b> hatch hunters — do not linger</li>
+          <li><b>Mirror portals</b> fold the maze · <b>Shrines</b> press <b>1/2/3</b> to choose · <b>Beast dens</b> hatch hunters — do not linger</li>
         </ul>
-        <button id="startBtn">Light the lamp — Level 1/124</button>
+        <button id="startBtn">Light the lamp — Floor 1/124</button>
         <div class="modeRow">
+          <button id="continueBtn" hidden><b>Continue</b><span>resume the descent</span></button>
           <button id="dailyBtn"><b>Daily seed</b><span>same fog for everyone today</span></button>
           <button id="endlessBtn"><b>Endless fog</b><span>depth after depth, no shore</span></button>
         </div>
-        <p class="pickLabel">OR PICK A MAZE — 124 LEVELS IN 8 ACTS, EACH WITH ITS OWN MODIFIER</p>
+        <p class="actRail" aria-label="Eight acts of floors"><span>I · The Pier · 6 hand-built</span><span>II · Wreckwater · 6 hand-built</span><span>III · Sunken Bell · 6 hand-built</span><span>IV · Heart of Fog · 6 hand-built</span><span>V · Mirror Shoals · 25 seeded</span><span>VI · Shrine Reefs · 25 seeded</span><span>VII · Beastwater · 25 seeded</span><span>VIII · Last Light · 25 seeded</span></p>
+        <p class="pickLabel">OR PICK A FLOOR — 24 HAND-BUILT + 100 SEEDED = 124 FLOORS, EACH WITH ITS OWN MODIFIER</p>
         <div id="levelGrid"></div>
-        <p class="tiny">Offline · keyboard + mouse · every run timed &amp; step-counted</p>
+        <p class="tiny">Offline · keyboard + mouse + touch (swipe / tap / D-pad) · P pauses · timed &amp; step-counted</p>
+      </div>
+    </div>
+    <!-- Touch layer: shown on coarse pointers or after the first touch.
+         Desktop mouse/keyboard play never sees it (screenshots unchanged). -->
+    <div id="touchUI">
+      <div id="dpad" aria-label="Walk">
+        <button class="dBtn dUp" data-dir="up" aria-label="Walk up">▲</button>
+        <button class="dBtn dLeft" data-dir="left" aria-label="Walk left">◀</button>
+        <button class="dBtn dRight" data-dir="right" aria-label="Walk right">▶</button>
+        <button class="dBtn dDown" data-dir="down" aria-label="Walk down">▼</button>
+      </div>
+      <div id="touchTools">
+        <button id="pauseBtn" aria-label="Pause or resume">❚❚ Pause</button>
+        <button id="tPingBtn">Ping</button>
+        <button id="tFlareBtn">Flare</button>
+        <button id="tWardBtn">Ward</button>
+        <button id="tZoomBtn">Zoom</button>
+      </div>
+      <div id="shrineBar" hidden>
+        <span>Shrine blessing:</span>
+        <button data-shrine="1">Oil</button>
+        <button data-shrine="2">Glory + reveal</button>
+        <button data-shrine="3">Salt ward 8s</button>
+      </div>
+      <div id="pauseCard" hidden>
+        <p class="kicker">PAUSED</p>
+        <h2>The lamp waits</h2>
+        <button id="resumeBtn">Resume</button>
+        <button id="pauseRestartBtn">Restart floor</button>
+        <p class="tiny">P / Esc resumes · oil, beasts and dens are frozen</p>
       </div>
     </div>
   </section>
   <aside id="hud">
     <header>
       <h2>Fog Harbor Lighthouse</h2>
-      <p>124 MAZES · 483 RELICS · 217 PORTALS</p>
-      <button id="muteBtn" title="Sound on/off (M)"><b>♪</b></button>
+      <p>124 FLOORS · 483 RELICS · 217 PORTALS</p>
+      <button id="muteBtn" title="Sound on/off (M)" aria-label="Toggle sound"><b>♪</b></button>
     </header>
-    <div id="levelLine"><span id="levelName">Act I · Level 1/124 · Mist over the Pier</span><span id="levelDots"></span></div>
+    <div id="levelLine"><span id="levelName">Act I · Floor 1/6 · Depth 1/124 · Mist over the Pier</span></div>
+    <div id="depthBar" role="img" aria-label="Depth through the 124 floors"><div id="depthFill"></div><span id="depthTicks"></span></div>
+    <p id="objective">Objective: brass key → copper door → stair down (EXIT)</p>
     <div class="stats">
       <div class="stat"><label>TIME</label><strong id="timeVal">00:00.0</strong></div>
       <div class="stat"><label>STEPS / PAR</label><strong id="stepVal">0</strong></div>
@@ -58,7 +92,7 @@
     </div>
     <div id="mapBox">
       <div class="mapHead"><span>MAP</span><span id="mapPct">0% of lanes</span></div>
-      <canvas id="minimap" width="300" height="118"></canvas>
+      <canvas id="minimap" width="504" height="168"></canvas>
     </div>
     <p id="relicLine">✦ Relics 0/2 · Shortcut gate opens at 30% lanes explored</p>
     <p class="toolsHead">8 KEEPER TOOLS</p>
@@ -70,9 +104,9 @@
       <button id="focusBtn"><b>Focus beam</b><span>Q · wider light, faster burn</span></button>
       <button id="reserveBtn"><b>Reserve flask</b><span>G · +18 oil · 2 left</span></button>
       <button id="wardBtn"><b>Salt ward</b><span>V · −6 oil · beasts flee 6s</span></button>
-      <button id="restartBtn"><b>Restart</b><span>R · fresh lamp, same maze</span></button>
+      <button id="restartBtn"><b>Restart</b><span>R · fresh lamp, same floor</span></button>
     </div>
-    <p class="controls">WASD walk · Click a lane = pathfind · wrong turns cost oil</p>
+    <p class="controls">WASD walk · Click / tap = pathfind · Swipe / D-pad on touch · Z zoom · P pause</p>
   </aside>
 </main>
 <!-- Classic scripts (NOT ES modules): modules are blocked under file://, classic
